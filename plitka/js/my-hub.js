@@ -1,17 +1,14 @@
-// My additions to Torii: blue look, 3D tilt, "Artifact" and "Web page" widgets.
+// My additions to Torii: blue glass look, light 3D tilt, "Artifact" and "Web page" widgets.
 // Loaded after Torii's widgets and before app.js. Styles are in css/my-hub.css.
 (() => {
   // ---------- blue background, used by default (PRESETS[0]) and listed first in Settings ----------
   Mesh.PRESETS.unshift({
-    id: 'my-blue', title: 'Deep blue', mode: 'mesh', warp: 0.6, speed: 0.2, grain: 0.12, density: 0.5, points: [
-      { x: 0.7, y: 0.45, color: '#0a2358' }, { x: 0.1, y: 0.1, color: '#0d2f78' },
-      { x: 0.92, y: 0.9, color: '#2f74dd' }, { x: 0.3, y: 0.95, color: '#1b4fae' }, { x: 0.9, y: 0.08, color: '#081a45' }],
+    id: 'my-blue', title: 'Blue glow', mode: 'mesh', warp: 0.55, speed: 0.3, grain: 0.25, density: 0.5, points: [
+      { x: 0.55, y: 0.45, color: '#050d26' }, { x: 0.08, y: 0.1, color: '#1b3fae' },
+      { x: 0.95, y: 0.22, color: '#0f6590' }, { x: 0.35, y: 0.98, color: '#23479f' },
+      { x: 0.85, y: 0.85, color: '#081638' }],
   });
 
-  // every widget is a card by default, so all of them get the 3D edge
-  for (const type of ['clock', 'weather', 'notes', 'todo', 'links', 'habits', 'pomodoro', 'countdown', 'word', 'topsites', 'recent']) {
-    if (Widgets[type]) Widgets[type].defaults.glass = true;
-  }
   Widgets.links.defaults.links = [
     { title: 'Gmail', url: 'https://mail.google.com' }, { title: 'Calendar', url: 'https://calendar.google.com' },
     { title: 'Drive', url: 'https://drive.google.com' }, { title: 'YouTube', url: 'https://www.youtube.com' },
@@ -90,9 +87,15 @@
   Object.assign(Widgets.artifact, { group: 'nav', desc: 'Big button for an artifact or app', icon: WI(`<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" ${F}/><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>`) });
   Object.assign(Widgets.webpage, { group: 'nav', desc: 'A live web page inside a card', icon: WI(`<rect x="3" y="4" width="18" height="16" rx="3" ${F}/><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M6.5 6.6h.01M9 6.6h.01"/>`) });
 
+  // a few hover tips sit inside "do not translate" text and stay Russian: translate them when needed
+  document.addEventListener('pointerover', (e) => {
+    const el = e.target.closest?.('[translate="no"][title], [translate="no"] [title]');
+    if (el && /[а-яё]/i.test(el.title)) { const t = I18N.t(el.title); if (t !== el.title) el.title = t; }
+  }, { passive: true });
+
   // ---------- 3D: cards lean toward the mouse ----------
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const MAX = 6; // degrees
+  const MAX = 3; // degrees: a gentle lean
   let card = null;
   const rest = () => { card?.classList.remove('mh-tilt'); for (const p of ['--rx', '--ry', '--mx', '--my']) card?.style.removeProperty(p); card = null; };
   document.addEventListener('pointermove', (e) => {

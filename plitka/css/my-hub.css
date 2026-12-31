@@ -1,29 +1,25 @@
-/* My blue 3D look for Torii. Change these colors to restyle every card. */
+/* My blue glass look for Torii. Change these to restyle every card. */
 :root {
-  --mh-top: 74, 142, 246;    /* card color, lit side */
-  --mh-low: 22, 62, 146;     /* card color, shaded side */
-  --mh-edge: #0a2260;        /* thickness under each card */
-  --mh-light: #a5ccff;       /* light along the top edge */
+  --mh-tint: 96, 156, 255;   /* color of the glass */
+  --mh-light: 190, 220, 255; /* light along the edges */
+  --mh-edge: 6, 20, 66;      /* thickness under each card */
 }
 
+/* Torii's glass and blur stay; this adds a blue tint, a lit rim and a thin edge */
 .w.glass:not([data-type="search"]) {
-  border-color: transparent;
-  box-shadow: inset 0 1.5px 0 var(--mh-light), inset 1.5px 0 0 rgba(165, 204, 255, .3),
-    0 8px 0 var(--mh-edge), 0 32px 44px -8px rgba(2, 10, 36, .75);
+  border-color: rgba(var(--mh-light), .2);
+  box-shadow: inset 0 1px 0 rgba(var(--mh-light), .5), inset 0 0 26px rgba(var(--mh-light), .07),
+    0 4px 0 -1px rgba(var(--mh-edge), .6), 0 26px 44px -14px rgba(2, 8, 32, .7);
 }
 .w.glass:not([data-type="search"]):not(.tinted) {
-  background: linear-gradient(155deg, rgba(var(--mh-top), .62), rgba(var(--mh-low), .72) 72%);
-}
-.w.glass[data-type="clock"]:not(.tinted), .w.glass[data-type="artifact"]:not(.tinted) {
-  --mh-edge: #1446a3;
-  background: linear-gradient(150deg, #74b6ff, #2a72e6 70%);
+  background: linear-gradient(160deg, rgba(var(--mh-tint), calc(var(--glass-alpha) + .2)), rgba(var(--mh-tint), calc(var(--glass-alpha) + .04)) 65%);
 }
 
-/* tilt toward the mouse; a soft highlight follows it */
-.w.mh-tilt { transform: perspective(1100px) rotateX(var(--rx)) rotateY(var(--ry)) translateZ(14px); transition: transform .14s ease-out; }
+/* a gentle lean toward the mouse; a soft highlight follows it */
+.w.mh-tilt { transform: perspective(1400px) rotateX(var(--rx)) rotateY(var(--ry)) translateZ(8px); transition: transform .18s ease-out; }
 .w.glass:not([data-type="search"])::before {
   content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 1; opacity: 0; transition: opacity .3s;
-  background: radial-gradient(circle at var(--mx, 50%) var(--my, 0%), rgba(255, 255, 255, .2), transparent 55%);
+  background: radial-gradient(circle at var(--mx, 50%) var(--my, 0%), rgba(255, 255, 255, .13), transparent 55%);
 }
 .w.mh-tilt::before { opacity: 1 !important; }
 
@@ -53,7 +49,5 @@
 
 @media (prefers-reduced-motion: reduce) { .mh-key { transition: none; } }
 
-/* clearer text on blue, a bolder raised clock, and the edit and settings buttons in the free top corner */
-.w.glass:not(.ink-dark) .w-body { --ink-2: rgba(var(--fg), .85); --ink-3: rgba(var(--fg), .72); }
-.w.glass[data-type="clock"] .clock-time { font-weight: 700; color: #fff; background: none; -webkit-text-fill-color: currentColor; text-shadow: 0 2px 0 #cfe4ff, 0 4px 0 #1a57be, 0 14px 20px rgba(10, 47, 122, .6); }
-.dock { top: 16px; bottom: auto; }
+/* clearer small text on glass */
+.w.glass:not(.ink-dark) .w-body { --ink-2: rgba(var(--fg), .84); --ink-3: rgba(var(--fg), .68); }
