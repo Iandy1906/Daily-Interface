@@ -87,6 +87,21 @@
   Object.assign(Widgets.artifact, { group: 'nav', desc: 'Big button for an artifact or app', icon: WI(`<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" ${F}/><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>`) });
   Object.assign(Widgets.webpage, { group: 'nav', desc: 'A live web page inside a card', icon: WI(`<rect x="3" y="4" width="18" height="16" rx="3" ${F}/><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M6.5 6.6h.01M9 6.6h.01"/>`) });
 
+  // ---------- searches and links open in a new tab, so the hub stays open ----------
+  for (const type of ['search', 'links', 'topsites', 'bookmarks']) {
+    const w = Widgets[type];
+    if (!w) continue;
+    w.defaults.newTab = true;
+    const render = w.render;
+    w.render = function (body, data, ctx) {
+      // widgets saved before this change have it off: switch it on once, then the widget's own setting decides
+      if (!data.hubTabs) { data.hubTabs = true; data.newTab = true; setTimeout(() => ctx.save()); }
+      const inst = render.call(this, body, data, ctx);
+      if (type === 'search' && data.newTab) body.querySelector('.search-go').title = 'Enter — search in a new tab\nShift+Enter — incognito';
+      return inst;
+    };
+  }
+
   // a few hover tips sit inside "do not translate" text and stay Russian: translate them when needed
   document.addEventListener('pointerover', (e) => {
     const el = e.target.closest?.('[translate="no"][title], [translate="no"] [title]');
