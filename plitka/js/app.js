@@ -4,7 +4,7 @@
   const MARGIN = 6;
   const PAD = 14; // отступ сетки от краёв экрана
 
-  const ACCENTS = ['#9b8cff', '#5cc8ff', '#b4f05a', '#ff7a9c', '#ffc35c', '#f2f2f2'];
+  const ACCENTS = ['#5aa9ff', '#9b8cff', '#5cc8ff', '#b4f05a', '#ff7a9c', '#ffc35c', '#f2f2f2'];
   // донат автору: раздел в «Ещё» и одно предложение на третьем открытии вкладки (askDonateOnce)
   const DONATE_URL = 'https://boosty.to/dvmnum/donate';
   const TRIBUTE_URL = 'https://web.tribute.tg/d/RJo'; // донат через Telegram — для англоязычных
@@ -100,11 +100,13 @@ const STAR_SVG = '<svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.
   ];
 
   const DEFAULT_LAYOUT = [
-    { id: 'w-clock', type: 'clock', x: 6, y: 2, w: 12, h: 4 },
-    { id: 'w-search', type: 'search', x: 6, y: 6, w: 12, h: 1 },
-    { id: 'w-links', type: 'links', x: 6, y: 8, w: 12, h: 2 },
-    { id: 'w-weather', type: 'weather', x: 0, y: 0, w: 6, h: 2 },
-    { id: 'w-notes', type: 'notes', x: 19, y: 0, w: 5, h: 6 },
+    { id: 'w-search', type: 'search', x: 6, y: 0, w: 12, h: 1 },
+    { id: 'w-clock', type: 'clock', x: 0, y: 1, w: 9, h: 5 },
+    { id: 'w-weather', type: 'weather', x: 9, y: 1, w: 8, h: 5 },
+    { id: 'w-artifact', type: 'artifact', x: 17, y: 1, w: 7, h: 5 },
+    { id: 'w-todo', type: 'todo', x: 0, y: 6, w: 7, h: 6 },
+    { id: 'w-links', type: 'links', x: 7, y: 6, w: 10, h: 6 },
+    { id: 'w-notes', type: 'notes', x: 17, y: 6, w: 7, h: 6 },
   ];
 
   // Раскладки по ширине окна. sm — блоки стопкой, своей раскладки нет; md и lg хранятся отдельно.
