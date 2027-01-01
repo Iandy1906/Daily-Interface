@@ -4,6 +4,12 @@
 Минор — заметный этап (новая большая возможность или пачка), патч — только починки, мажор — крупный перелом (несовместимые данные, полная переделка).
 Версия живёт в `plitka/manifest.json` (её видно в панели настроек) и `package.json`.
 
+## 1.8.0 — orbs
+- The Tasks and Habits cards open on the full screen, as glass orbs that fill with glowing liquid. Colors come from the chosen palette.
+- Tasks: one orb for the day with the count on it, a ring with one piece per task, and a beam of light from every finished task. Tasks can be added, finished and deleted there. Below, how many were finished on each of the last 7 days, compared with the week before once there are two weeks to compare.
+- Habits: an orb for each habit, filled by how much of the week is done, with its seven days around it to click. The streak is under it, the last 30 days are at the bottom, and the score starts from a habit's first day.
+- Tasks now remember the day they were finished, also when that happens on the phone, and clearing finished tasks keeps the count. Counting starts with this version. A task finished and cleared on the phone before the hub has synced is not counted.
+
 ## 1.7.0 — full screen
 - The Neurons card and the stock cards open on the full screen: the button in the card's corner, or a click on an empty part of the card. Esc or Close goes back.
 - Brain: drag to turn the map, scroll to zoom, or search by title. Any neuron opens its note beside the map, with links that lead to the next note and a list of notes that link to it. "Edit" changes the note in Obsidian only after "Save"; if it changed in Obsidian meanwhile, nothing is overwritten and the typed text stays. Obsidian has to be running (minimized is fine).

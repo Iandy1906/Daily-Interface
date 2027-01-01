@@ -14,7 +14,8 @@ const Sync = (() => {
   const safe = encodeURIComponent, plain = (id) => decodeURIComponent(id.split('|')[0]); // no / or , in an id
   const byId = (list) => list.map(o => [String(o.id), o]);
   const KINDS = {
-    todo: { p: 't', list: 'items', name: 'text', ids: byId, make: (id) => ({ id }), read: (o, f, k) => { f[k + '/done'] = !!o.done; }, write: (o, f, k) => { o.done = f[k + '/done'] === true; } },
+    todo: { p: 't', list: 'items', name: 'text', ids: byId, make: (id) => ({ id }), read: (o, f, k) => { f[k + '/done'] = !!o.done; if (o.done && o.on) f[k + '/on'] = o.on; },
+      write: (o, f, k) => { o.done = f[k + '/done'] === true; if (o.done) o.on = f[k + '/on'] || ''; else delete o.on; } }, // on — the day it was finished
     habits: {
       p: 'h', list: 'habits', name: 'name', ids: byId, make: (id) => ({ id }),
       read: (o, f, k) => { for (const d in o.days || {}) if (o.days[d]) f[`${k}/d/${d}`] = true; },
