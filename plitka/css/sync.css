@@ -1,0 +1,8 @@
+/* Connecting the hub and the phone (sync.js) */
+.sync-box p, .ph-sync p { margin: 0 0 12px; font-size: 14px; line-height: 1.5; color: rgba(244, 244, 245, .84); user-select: text; }
+.sync-code { margin: 0 0 14px; padding: 16px 10px; border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent); border-radius: 14px; background: rgba(255, 255, 255, .05); text-align: center; font: 600 21px/1.3 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .02em; color: #fff; user-select: text; }
+.sync-label { display: grid; gap: 7px; font-size: 13.5px; font-weight: 600; margin-bottom: 12px; }
+.sync-input { box-sizing: border-box; width: 100%; height: 46px; padding: 0 13px; border: 1px solid var(--line-2); border-radius: 13px; background: rgba(255, 255, 255, .08); color: #fff; font: 500 16px 'Manrope', sans-serif; }
+.sync-input::placeholder { color: rgba(244, 244, 245, .5); } .sync-input:focus-visible { outline: 2px solid var(--accent); }
+.sync-box .sync-note, .ph-sync .sync-note { min-height: 1.5em; margin-bottom: 4px; font-weight: 600; color: #f4f4f5; }
+.ph-sync form { display: grid; gap: 10px; } .ph-sync .sync-input { text-transform: uppercase; }

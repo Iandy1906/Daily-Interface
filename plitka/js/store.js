@@ -34,6 +34,7 @@ const Store = (() => {
   }
 
   async function set(key, value) {
+    window.dispatchEvent(new CustomEvent('torii:saved', { detail: key })); // sync.js listens
     try {
       if (hasChrome) return await chrome.storage.local.set({ [key]: value });
       localStorage.setItem(key, JSON.stringify(value));

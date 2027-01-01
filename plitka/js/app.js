@@ -2541,6 +2541,7 @@ const STAR_SVG = '<svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.
       ['Добавить виджет', () => { setEditing(true); if (editing) document.getElementById('btn-add').click(); }],
       ['Изменить раскладку', () => setEditing(true)],
       ['Настройки', () => openSettings()],
+      ['Sync with my phone', () => Sync.open()],
       ['Phone preview', () => window.open('phone.html', 'phone', 'popup,width=400,height=860')],
       ...(s.on && s.items.length > 1 ? [['Следующий слайд', () => nextSlide()]] : []),
       // раскладки — сразу списком, текущая с галочкой
@@ -2650,6 +2651,14 @@ const STAR_SVG = '<svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.
       requestAnimationFrame(() => card.classList.add('on'));
     }, 2500);
   }
+  // tasks and habits shared with the phone (sync.js)
+  Sync.start({
+    lists: () => layout.map(it => ({
+      type: it.type, data: it.data, draw: () => renderWidget(it),
+      typing: () => { const b = live.get(it.id)?.body; return !!b && [...b.querySelectorAll('input[type=text], textarea')].some(x => x === document.activeElement || (x.classList.contains('pg-input') && x.value.trim())); },
+    })),
+    save: saveLayout,
+  });
   requestAnimationFrame(() => document.body.classList.remove('is-loading'));
   console.info(`[plitka] вкладка готова через ${Math.round(performance.now())} мс`);
   window.__plitka = { grid, get layout() { return layout; }, get layouts() { return layouts; }, get bucket() { return bucket; }, settings: () => settings, setEditing, toast };

@@ -7,7 +7,7 @@
     today: ['Today', ['clock', 'weather', 'habits', 'todo', 'links'], '<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>'],
     stocks: ['Stocks', ['market', 'bell', 'watchlist', 'bellweek'], '<path d="M4 4v16h16M8 15l3.500-4 3 2.500L20 7"/>'],
     notes: ['Notes', ['notes'], '<path d="M6 3h9l4 4v14H6zM9.500 11h6M9.500 14.500h6M9.500 18h4"/>'],
-    colors: ['Colors', [], '<path d="M12 3a9 9 0 1 0 0 18c1.600 0 2-1 1.500-2.200-.6-1.500.3-2.800 2-2.800H18a3 3 0 0 0 3-3c0-5.500-4-10-9-10z"/><circle cx="7.500" cy="11.500" r="1"/><circle cx="11" cy="7.500" r="1"/><circle cx="16" cy="9" r="1"/>'],
+    colors: ['Settings', [], '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>'],
   };
   const TYPES = Object.values(SCREENS).flatMap(s => s[1]);
   // what a phone card always looks like, whatever the card on the Mac is set to
@@ -141,18 +141,50 @@
     live.clear();
     if (had) save(); // notes hand over their last words when they close
   }
+  function syncPanel() {
+    const box = h('div', { class: 'ph-panel ph-tips ph-sync', translate: 'no' }), note = h('p', { class: 'sync-note', role: 'status' });
+    const paint = () => {
+      // the preview inside the extension shares the hub's own connection: it is turned on and off there
+      if (Store.hasChrome) return box.replaceChildren(h('b', {}, 'Sync'), h('p', {}, Sync.on ? 'This preview follows your hub’s tasks and habits.' : 'This is a preview. To connect your real phone, right click the background of your hub and choose “Sync with my phone”.'));
+      if (Sync.on) {
+        note.textContent = Sync.when();
+        let sure = false;
+        const end = h('button', { type: 'button', class: 'pill', onclick: async () => { if (!sure) { sure = true; end.textContent = 'Disconnect? Your lists stay here'; return; } await Sync.stop(false); } }, 'Disconnect this phone');
+        return box.replaceChildren(h('b', {}, 'Synced with my Mac'), h('p', {}, 'Tasks and habits are the same on both. Notes, links and stocks are still separate.'), note, end);
+      }
+      const input = h('input', { type: 'text', class: 'sync-input', placeholder: 'XXXX-XXXX-XXXX-XXXX-XXXX', 'aria-label': 'Code from your Mac', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', enterkeyhint: 'done' });
+      const go = h('button', { type: 'submit', class: 'pill pill-accent' }, 'Connect');
+      note.textContent = Sync.gone ? 'Syncing was turned off on your Mac. Your lists are still here.' : '';
+      box.replaceChildren(h('b', {}, 'Sync with my Mac'), h('p', {}, 'On your Mac, right click the background of your hub, choose “Sync with my phone”, and type the code here.'),
+        h('form', { onsubmit: async (e) => {
+          e.preventDefault(); go.disabled = true; note.textContent = 'Connecting…';
+          const err = await Sync.join(input.value);
+          go.disabled = false;
+          if (err) note.textContent = err; else { input.blur(); toast('Connected to your Mac'); }
+        } }, input, note, go));
+    };
+    let was = null;
+    const on = () => {
+      if (!box.isConnected) return window.removeEventListener('torii:sync', on);
+      const now = `${Sync.on}${Sync.gone}`;
+      if (now !== was) { was = now; paint(); } else if (Sync.on) note.textContent = Sync.when();
+    };
+    was = `${Sync.on}${Sync.gone}`; paint();
+    window.addEventListener('torii:sync', on);
+    return box;
+  }
   function colors() {
     const list = h('div', { class: 'ph-looks', role: 'radiogroup', 'aria-label': 'Colors' }, Looks.LIST.map(l => h('button', {
       type: 'button', class: 'look-item', role: 'radio', 'aria-checked': String(l.id === state.look),
       onclick: () => { state.look = l.id; save(); paintLook(); for (const [i, b] of [...list.children].entries()) b.setAttribute('aria-checked', String(Looks.LIST[i] === l)); },
     }, h('span', { class: 'look-dots' }, l.c.map(c => h('i', { style: `background:${c}` }))), l.title)));
     return [
-      h('h1', {}, 'Colors'), h('div', { class: 'ph-panel' }, list),
+      h('h1', {}, 'Settings'), syncPanel(), h('div', { class: 'ph-panel' }, list),
       h('div', { class: 'ph-panel ph-tips' }, h('b', {}, 'Good to know'),
         h('p', {}, 'Hold your finger on a task, habit, link or stock to change or remove it. Hold the weather to change the city.'),
         h('p', {}, 'Slide along a stock chart to read its prices.'),
         h('p', {}, 'Swipe a list sideways when it has more than one page.')),
-      ...(Store.hasChrome ? [h('div', { class: 'ph-panel ph-tips' }, h('b', {}, 'Not synced yet'),
+      ...(Store.hasChrome && !Sync.on ? [h('div', { class: 'ph-panel ph-tips' }, h('b', {}, 'Not synced yet'),
         h('p', {}, 'This page has its own copy of your tasks, habits, notes, links and stock lists. Changes here do not reach your hub.'),
         h('button', { type: 'button', class: 'pill', onclick: async () => {
           const was = state;
@@ -235,6 +267,18 @@
     if (document.hidden && ta) { r.item.data.text = ta.value; save(); }
   });
 
+  Sync.start({
+    auto: true, // both lists here always take part
+    lists: () => state.widgets.map(it => ({
+      type: it.type, data: it.data, draw: () => render(it),
+      typing: () => [...(live.get(it.type)?.body.querySelectorAll('input[type=text]') || [])].some(x => x === document.activeElement || (x.classList.contains('pg-input') && x.value.trim())),
+    })),
+    save,
+  });
+  if (/^https?:$/.test(location.protocol)) {
+    navigator.serviceWorker?.register('sw.js').catch(() => {}); // opens without a signal
+    navigator.storage?.persist?.(); // please do not clear the lists when space runs low
+  }
   paintLook();
   show(SCREENS[location.hash.slice(1)] ? location.hash.slice(1) : 'today');
 })();
