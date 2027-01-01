@@ -8,6 +8,8 @@
 - The Neurons card and the stock cards open on the full screen: the button in the card's corner, or a click on an empty part of the card. Esc or Close goes back.
 - Brain: drag to turn the map, scroll to zoom, or search by title. Any neuron opens its note beside the map, with links that lead to the next note and a list of notes that link to it. "Edit" changes the note in Obsidian only after "Save"; if it changed in Obsidian meanwhile, nothing is overwritten and the typed text stays. Obsidian has to be running (minimized is fine).
 - Stocks: a click on a stock in any stock card opens it with a chart from one day to one year, 20 and 50-day averages, volume, what the numbers say in plain words, key numbers, a comparison with the market, Yahoo's headlines and matching notes from the brain. Facts about what happened, not advice.
+- Both windows take their colors, glow and frame from the chosen palette, and change with it. The palette's moving background shows around and through them.
+- Stocks have a second page, "Company": what the company does, its size, P/E, dividend, cash and debt, profit for the last quarters, price levels, similar stocks to open, what past gaps did and how much it usually moves. Anything Yahoo does not have is left out.
 - A click on a neuron used to open the note in Obsidian; that is now a right click, or "Open in Obsidian" under the note. On the phone the cards work as before.
 
 ## 1.6.0 — searches in the brain

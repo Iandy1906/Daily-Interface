@@ -662,6 +662,6 @@ const Stocks = (() => {
   };
   const fmtHour = (t) => new Date(t).toLocaleTimeString(I18N.locale(), { hour: 'numeric' });
   // pieces for stock-full.js
-  const parts = { load, sym, parseChart, quote, allowed, say, ny, phase, today, label, money, usd, volume, change, pct, fmtDay, fmtTime, fmtHour };
+  const parts = { load, sym, parseChart, quote, allowed, say, ny, phase, today, label, money, usd, volume, change, pct, fmtDay, fmtTime, fmtHour, many, spark };
   return { Days, page, phase, today, crossing, parseDays, quote, parts };
 })();

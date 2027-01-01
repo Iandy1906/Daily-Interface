@@ -12,10 +12,11 @@ const Full = (() => {
     const me = { back, inst: null, close(sure) {
       if (!stack.includes(me) || (sure !== true && me.inst?.leave?.() === false)) return false;
       stack.splice(stack.indexOf(me), 1); me.inst?.destroy?.(); back.remove();
-      if (stack.length) stack.at(-1).back.inert = false; else { for (const e of under()) e.inert = false; window.dispatchEvent(new CustomEvent('torii:full', { detail: false })); }
+      if (stack.length) stack.at(-1).back.inert = false; else { document.body.classList.remove('full-on'); for (const e of under()) e.inert = false; window.dispatchEvent(new CustomEvent('torii:full', { detail: false })); }
       was?.focus?.({ preventScroll: true });
       return true;
     } };
+    document.body.classList.add('full-on');
     if (stack.length) stack.at(-1).back.inert = true; else { for (const e of under()) e.inert = true; window.dispatchEvent(new CustomEvent('torii:full', { detail: true })); }
     stack.push(me); document.body.append(back);
     back.addEventListener('mousedown', (e) => { if (e.target === back) me.close(); });
