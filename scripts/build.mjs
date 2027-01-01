@@ -30,7 +30,7 @@ const TARGETS = {
 function walk(dir, base = dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const p = path.join(dir, e.name);
-    if (e.name.startsWith('.') || e.name === 'Thumbs.db') return [];
+    if (e.name.startsWith('.') || e.name === 'Thumbs.db' || e.name === 'bell-days.json') return []; // bell-days.json — personal, this computer only
     return e.isDirectory() ? walk(p, base) : [path.relative(base, p).split(path.sep).join('/')];
   });
 }

@@ -35,7 +35,8 @@ plitka/
   js/mesh.js           Mesh: живой фон на WebGL1 (create/random/cssPreview/lumAt), без библиотек
   js/my-hub.js         owner's own additions (blue glass, Artifact and Web page cards, links in new tabs), css/my-hub.css
   js/stocks.js         stock cards (bell, bellweek, watchlist, market), Yahoo Finance via optional_host_permissions; css/stocks.css.
-                       Days are in the `bellDays` key. SHUT / EARLY (market holidays) are filled in through 2028
+                       Days are in the `bellDays` key; plitka/bell-days.json (git-ignored, written by a scheduled task) feeds it, hand edits win.
+                       SHUT / EARLY (market holidays) are filled in through 2028
   js/app.js            IIFE: настройки, тема, сетка, редактор, модалки, панель, тосты, хоткеи
 tests/e2e.mjs          Playwright-смоук (npm test)
 tests/perf.mjs         замер скорости (npm run perf; --profile — топ функций): открытие с тяжёлой картинкой, долгие задачи, цена ползунка

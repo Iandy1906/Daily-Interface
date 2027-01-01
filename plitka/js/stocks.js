@@ -245,6 +245,22 @@ const Stocks = (() => {
       await Store.set('bellDays', Object.fromEntries(Object.entries(all).filter(([d]) => d >= old)));
       window.dispatchEvent(new Event(CHANGED));
     },
+    // bell-days.json, next to newtab.html: picks another program on this computer leaves for the hub (never in git).
+    // Same shape as `bellDays`. A day that was typed or changed by hand is left alone
+    sync() {
+      if (Date.now() - Days.at < 30000) return Days.job;
+      Days.at = Date.now();
+      return Days.job = (async () => {
+        const file = Days.clean(await fetch('bell-days.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : {}).catch(() => ({})));
+        const seen = Days.clean(await Store.get('bellDaysFile', {})), mine = await Days.get(), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+        const fresh = Object.entries(file).filter(([d, l]) => d >= shift(today(), -60) && !same(l, seen[d]));
+        if (!fresh.length) return;
+        await Store.set('bellDaysFile', file);
+        const take = fresh.filter(([d]) => !mine[d] || same(mine[d], seen[d]));
+        if (take.length) await Days.add(Object.fromEntries(take));
+      })();
+    },
+    at: 0, job: null,
   };
   // "AAPL MSFT", with levels "AAPL 210.50 208.10 MSFT …", or several days "2027-01-04 AAPL MSFT 2027-01-05 KO PEP"
   function parseDays(text, day) {
@@ -309,7 +325,7 @@ const Stocks = (() => {
         const title = h('b'), upd = h('span', { class: 'st-dim' }), grid = h('div', { class: 'st-grid' });
         const head = h('div', { class: 'st-head' }, title, upd, h('button', { type: 'button', class: 'st-btn', onclick: edit }, 'Change stocks'));
         return async () => {
-          day = today(); list = (await Days.get())[day] || [];
+          await Days.sync(); day = today(); list = (await Days.get())[day] || [];
           const key = day + JSON.stringify(list);
           if (key !== built) {
             built = key; clear();
@@ -345,6 +361,7 @@ const Stocks = (() => {
       const c = card(body, ctx, MIN, (box) => {
         const tabs = h('div', { class: 'st-tabs', role: 'group', 'aria-label': 'Day' }), grid = h('div', { class: 'st-grid' });
         return async () => {
+          await Days.sync();
           const all = await Days.get(), now = today(), days = Object.keys(all).filter(d => d < now && d >= shift(now, -7)).sort().reverse();
           if (!days.includes(sel)) sel = days[0] || null;
           const key = sel + JSON.stringify(days.map(d => [d, all[d]]));
