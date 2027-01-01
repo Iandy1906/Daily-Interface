@@ -4,7 +4,9 @@
 Минор — заметный этап (новая большая возможность или пачка), патч — только починки, мажор — крупный перелом (несовместимые данные, полная переделка).
 Версия живёт в `plitka/manifest.json` (её видно в панели настроек) и `package.json`.
 
-## 1.8.0 — orbs
+## 1.8.0 — orbs, time and weather
+- New "Time and weather" card: the clock, the weather now, the sun on its way from sunrise to sunset (the moon at night) with the time left, and the next hours with the chance of rain. A bigger card shows more. The weather refreshes every half hour while the hub stays open.
+- A right click on the Clock or the Weather card has "Combine time and weather": the two become one card in the clock's place, with the same city and settings. "Undo" brings both back.
 - The Tasks and Habits cards open on the full screen, as glass orbs that fill with glowing liquid. Colors come from the chosen palette.
 - Tasks: one orb for the day with the count on it, a ring with one piece per task, and a beam of light from every finished task. Tasks can be added, finished and deleted there. Below, how many were finished on each of the last 7 days, compared with the week before once there are two weeks to compare.
 - Habits: an orb for each habit, filled by how much of the week is done, with its seven days around it to click. The streak is under it, the last 30 days are at the bottom, and the score starts from a habit's first day.

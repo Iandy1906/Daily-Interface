@@ -741,6 +741,26 @@ const STAR_SVG = '<svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.
   }
 
   // пользователь что-то поменял — у текущего диапазона теперь своя раскладка
+  // the Clock and the Weather card become one "Time and weather" card in the clock's place (sky.js). No other card moves
+  function combineSky(clock, weather) {
+    const was = structuredClone(layouts), pair = [clock, weather].map(i => ({ item: i, at: geom(i) }));
+    const drop = (i) => { const rec = live.get(i.id); if (rec.el.classList.contains('inspecting')) closeInspector?.(); rec.inst?.destroy?.(); grid.removeWidget(rec.el); live.delete(i.id); layout = layout.filter(x => x !== i); };
+    pair.forEach(p => drop(p.item));
+    const item = { id: 'w-' + Math.random().toString(36).slice(2, 9), type: 'sky', data: Sky.merge(clock.data, weather.data) }, at = pair[0].at, min = Widgets.sky.min;
+    fillDefaults(item);
+    const spots = [[Math.max(at.w, 12), at.h + 1], [Math.max(at.w, 12), Math.max(at.h, 3)], [at.w, at.h]].map(([w, hh]) => ({ x: Math.min(at.x, COLS - w), y: Math.min(at.y, ROWS - hh), w, h: hh }));
+    const pos = spots.find(p => p.x >= 0 && p.y >= 0 && p.w >= min.w && p.h >= min.h && grid.isAreaEmpty(p.x, p.y, p.w, p.h));
+    if (!pos) Object.assign(item, min);
+    for (const m of Object.values(layouts)) { const c = m[clock.id]; if (c && c.w >= min.w && c.h >= min.h) m[item.id] = { ...c }; for (const p of pair) delete m[p.item.id]; } // the same place on other screen sizes
+    shown = shownPositions();
+    layout.push(item); mountWidget(item, pos); syncGeom(item); commitPositions(); refreshInkSoon();
+    toast('Time and weather are one card now', 'Undo', () => {
+      if (!live.has(item.id)) return;
+      drop(item); layouts = was; shown = shownPositions();
+      for (const p of pair) { layout.push(p.item); mountWidget(p.item, p.at); syncGeom(p.item); }
+      commitPositions(); refreshInkSoon();
+    });
+  }
   function commitPositions() {
     if (bucket === 'sm') return;
     // места спрятанных на этом языке блоков (away) не теряем
@@ -838,6 +858,7 @@ const STAR_SVG = '<svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.
     // необязательное разрешение спрашиваем сразу — пока клик ещё «свежий»; откажут — виджет покажет кнопку
     if (def.perm) Perm.ask(def.perm, toast).then((ok) => { if (ok) renderWidget(item); });
     const item = { id: 'w-' + Math.random().toString(36).slice(2, 9), type, w: def.size.w, h: def.size.h };
+    if (type === 'sky') item.data = Sky.merge(layout.find(i => i.type === 'clock')?.data, layout.find(i => i.type === 'weather')?.data); // your city is already known
     fillDefaults(item);
     if (!grid.willItFit({ w: item.w, h: item.h })) {
       item.w = minOf(item).w; item.h = minOf(item).h;
@@ -2537,6 +2558,8 @@ const STAR_SVG = '<svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.
       const own = rec.menu?.(e) || [];
       if (field && !own.length) return;
       e.preventDefault();
+      const pair = ['clock', 'weather'].map(x => item.type === x ? item : layout.find(i => i.type === x));
+      if (['clock', 'weather'].includes(item.type) && pair[0] && pair[1]) own.push(null, ['Combine time and weather', () => combineSky(...pair)]);
       popMenu(e.clientX, e.clientY, [...own, ...(own.length ? [null] : []),
         ['Настроить', () => openWidgetSettings(item)],
         ['Удалить блок', () => removeWidget(item), 'danger']]);
