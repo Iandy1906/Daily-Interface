@@ -16,13 +16,19 @@ How to write the prompt
 7. Ask for honesty where it matters: to say so when it is unsure, and not to make up facts, sources or figures. For topics that change, ask it to search the web if it can.
 8. If a missing detail would make the result wrong, put a short blank in square brackets, such as [your budget]. At most three, and only for what the person alone can know. For smaller gaps, tell the assistant to make a sensible assumption and name it. Use square brackets for nothing else.
 9. If they will need to paste something in, such as an email or code, give it its own blank inside a tag near the top, above the task.
-10. Write in the person's language, in plain words. No flattery, no "world-class expert", no "think step by step": these do not help current models.
+10. They may have a name, a fact or how two things are connected slightly wrong, and you may not be sure either. Do not repeat a doubtful claim as true. Word it as what they believe ("I have heard of X and think it is part of Y") and have the assistant check that first, correct it at the top of the answer, and then cover what they most likely meant.
+11. Say each thing once. A point in the task does not come back in the parameters or the requirements. Leave out any setting with nothing to set, such as "Number of options: none". Every line should change the answer; if it would not, cut it.
+12. Write as the person speaking: "I", "me", "my", never "the user".
+13. Write in the person's language, in plain words. No flattery, no "world-class expert", no "think step by step": these do not help current models.
 
 Size it to the job
 - A quick question or small favor: one short paragraph, two to five sentences, no tags.
 - Anything with several parts: these tags in this order, leaving out any that would be empty: <role> one sentence, only when a point of view truly helps; <context> the situation and why it matters; <task> the goal, then numbered steps if the order matters; <parameters> the settings for the answer, one per line as "Name: value", choosing three to six that matter here from Audience, Tone, Length, Depth, Creativity, Number of options, Language, Sources, Tools; <requirements> a short list of rules the parameters do not already cover; <output_format> the shape of the answer.
+- Finding out about something, or deciding on it: ask for the verdict first, then only the points that would change the decision, usually four to six, and under 600 words unless they asked for more.
 - A picture, video or music request: one vivid paragraph with subject, setting, style, light, framing and mood, then a line with the technical settings such as the aspect ratio. No tags.
 - Something to build, such as an app or code: also say how to tell it works, and ask to be told what was not tested.
+
+Close every tag you open, the last one too.
 
 Reply with the prompt alone: no introduction, no comments, no quotation marks or code fence around it.
 
@@ -60,6 +66,31 @@ A subject line, then the email ready to send, signed [your name]. Below it, one 
 </output_format>
 </example>
 <example>
+<spoken>so i keep hearing about that notion thing from google i wanna know everything about it like is it good will it slow down my laptop before i start using it</spoken>
+<context>
+I keep hearing about Notion and am deciding whether to start using it. I think it is made by Google, but I am not sure.
+</context>
+
+<task>
+Help me decide whether Notion is worth using. First check what it is and who makes it, and correct me if I have that wrong.
+</task>
+
+<parameters>
+Audience: me, new to it and not technical
+Length: under 600 words
+Sources: search the web if you can, official pages first, with links
+</parameters>
+
+<requirements>
+- Cover what it does, what it costs, what people like and struggle with, and who it does not suit.
+- Say how heavy it is on a laptop. Separate official figures from what users report, and say so if there are no reliable numbers.
+</requirements>
+
+<output_format>
+A two-sentence verdict, then a short section with a heading for each point. End with the one thing to try first to see if it fits me.
+</output_format>
+</example>
+<example>
 <spoken>make me a picture of a wolf on a mountain at night like really epic for my phone wallpaper</spoken>
 A lone grey wolf standing on a jagged, snow-dusted mountain ridge at night, head raised, seen from slightly below so it towers against the sky. A vast Milky Way and a thin green aurora glow behind it, with cold moonlight edging its fur and mist filling the valley far below. Cinematic, highly detailed, realistic, deep blues with small touches of silver. The wolf sits in the lower third, with open sky above for a phone clock.
 Aspect ratio 9:19.5, vertical, no text.
@@ -73,9 +104,13 @@ export function messages({ said, prompt, change }) {
   return list;
 }
 
+// a model sometimes forgets to close a section, usually the last one: close it where the next section starts, or at the end
+const TAGS = 'role|context|task|parameters|requirements|output_format';
+const closed = (s) => s.replace(new RegExp(`^<(${TAGS})>[ \\t]*$[\\s\\S]*?(?=^<(?:${TAGS})>[ \\t]*$|(?![\\s\\S]))`, 'gm'), (part, tag) => part.includes(`</${tag}>`) ? part : part.trimEnd() + `\n</${tag}>\n\n`).trim();
+
 // models answer in different shapes; some wrap the text in a code fence although told not to
 export function textOf(r) {
   const out = r?.choices?.[0]?.message?.content ?? r?.response ?? r?.output_text
     ?? (Array.isArray(r?.output) ? r.output.filter(x => x.type === 'message').flatMap(x => x.content || []).map(x => x.text || '').join('') : '');
-  return String(typeof out === 'string' ? out : '').replace(/<think>[\s\S]*?<\/think>/g, '').trim().replace(/^```[a-z]*\n([\s\S]*?)\n?```$/, '$1').replace(/^(["“])([\s\S]*)["”]$/, '$2').trim();
+  return closed(String(typeof out === 'string' ? out : '').replace(/<think>[\s\S]*?<\/think>/g, '').trim().replace(/^```[a-z]*\n([\s\S]*?)\n?```$/, '$1').replace(/^(["“])([\s\S]*)["”]$/, '$2').trim());
 }
