@@ -753,12 +753,13 @@ const Widgets = {
   weather: {
     title: 'Погода',
     size: { w: 6, h: 2 }, min: { w: 3, h: 1 },
-    defaults: { glass: true, city: '', view: 'now', side: 'left' }, // пустой город — по языку (WX_CITY)
+    defaults: { glass: true, city: '', units: 'f', view: 'now', side: 'left' }, // пустой город — по языку (WX_CITY)
     // иконка и градусы влезают и в 2×1; «Подробно» и «По часам» без высоты теряют смысл
     minFor: (d) => d.view === 'mini' ? { w: 2, h: 1 } : ['details', 'hours'].includes(d.view) ? { w: 4, h: 2 } : null,
     settings: [
       { key: 'city', label: 'Город', type: 'text', get placeholder() { return WX_CITY(); } }, // город по языку — когда поле пустое
       { key: 'view', label: 'Вид', type: 'select', options: [['now', 'Сейчас'], ['mini', 'Мини'], ['details', 'Подробно'], ['hours', 'По часам'], ['week', 'Неделя']] },
+      { key: 'units', label: 'Units', type: 'select', options: [['f', '°F, mph'], ['c', '°C, m/s']] },
       { key: 'side', label: 'Выравнивание', type: 'select', options: [['left', 'Слева'], ['center', 'По центру'], ['right', 'Справа']] },
       GLASS_SETTING,
     ],
@@ -785,7 +786,9 @@ const Widgets = {
 
       // по часам: «Сейчас» и дальше каждые 2 часа — время, иконка, градусы, вероятность осадков (если заметная)
       const paintHours = (w) => {
-        const hm = (iso) => new Date(iso).toLocaleTimeString(I18N.locale(), { hour: '2-digit', minute: '2-digit' });
+        // short "2 PM" where 12-hour time is used, so the labels do not run together
+        const h12 = new Intl.DateTimeFormat(I18N.locale(), { hour: 'numeric' }).resolvedOptions().hour12;
+        const hm = (iso) => new Date(iso).toLocaleTimeString(I18N.locale(), h12 ? { hour: 'numeric' } : { hour: '2-digit', minute: '2-digit' });
         box.classList.remove('is-loading', 'is-error');
         box.classList.add('is-week', 'is-hours');
         box.replaceChildren(...w.hours.filter((_, i) => i % 2 === 0).slice(0, 8).map((x, i) => h('div', { class: 'wx-day' + (i === 0 ? ' today' : '') },
@@ -817,7 +820,7 @@ const Widgets = {
           h('div', { class: 'wx-top' }, h('div', { class: 'wx-temp' }, `${Math.round(w.temp)}°`), meta(w, desc, note)),
           h('div', { class: 'wx-stats' }, ...[
             ['Ощущается', num(w.feels, '°')], ['Влажность', num(w.humidity, '%')],
-            ['Ветер', num(w.wind, ' м/с')], ['Осадки', num(w.rain, '%')], sun,
+            ['Ветер', num(w.wind, data.units === 'c' ? ' м/с' : ' mph')], ['Осадки', num(w.rain, '%')], sun,
           ].map(([k, v]) => h('div', { class: 'wx-stat' }, h('b', {}, v), h('span', {}, k)))),
         );
       };
@@ -825,6 +828,7 @@ const Widgets = {
       // st: { note — третья строка вместо макс/мин, updating — данные старые и уже обновляются (переливается, как скелетон),
       //       dim — старые и обновить не вышло (приглушено) }
       const paint = (w, st = {}) => {
+        if (data.units !== 'c') w = wxImperial(w);
         box.classList.remove('is-loading', 'is-error', 'is-week', 'is-hours', 'is-details', 'is-now');
         box.classList.toggle('is-updating', !!st.updating);
         box.classList.toggle('is-old', !!st.dim);
@@ -900,6 +904,17 @@ const Widgets = {
 
 // город по умолчанию — по языку интерфейса (у блока пустой city); function — зовётся из Widgets до этой строки
 function WX_CITY() { return { ru: 'Москва', en: 'London', es: 'Madrid', de: 'Berlin', fr: 'Paris', pt: 'São Paulo' }[I18N.lang()] || 'London'; }
+
+// saved weather stays in °C and m/s; this makes a °F and mph copy for display (missing values stay missing)
+function wxImperial(w) {
+  const f = (c) => Number.isFinite(c) ? c * 9 / 5 + 32 : c;
+  return {
+    ...w, temp: f(w.temp), feels: f(w.feels), max: f(w.max), min: f(w.min),
+    wind: Number.isFinite(w.wind) ? w.wind * 2.23694 : w.wind,
+    days: w.days?.map(d => ({ ...d, max: f(d.max), min: f(d.min) })),
+    hours: w.hours?.map(x => ({ ...x, temp: f(x.temp) })),
+  };
+}
 
 // погода, которую смотрели не раньше чем 3 часа назад, показывается из памяти как обычная;
 // старше (до суток) — приглушённой с пометкой «N ч назад», пока не придёт свежая
