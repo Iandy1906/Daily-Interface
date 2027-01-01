@@ -1,0 +1,22 @@
+/* Searches in the Obsidian brain (learn.js): the button in the search bar and the question card */
+.search-brain.on { color: var(--c2, var(--accent)); background: none; } .search-brain:not(.on) { opacity: .55; }
+.w-search.has-text .search-brain.on ~ .search-go { color: #0c0c0d; background: var(--accent); }
+.w-search[data-mode="incognito"] .search-brain { opacity: .25; }
+@container (max-width: 340px) { .search-brain { display: none; } }
+.learn {
+  position: fixed; left: 20px; bottom: 20px; z-index: 45; width: min(380px, calc(100vw - 40px)); box-sizing: border-box; display: grid; gap: 10px; padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--c2, var(--accent)) 45%, transparent); border-radius: 20px; background: rgba(6, 12, 32, .96); color: #f4f4f5;
+  box-shadow: 0 24px 60px -14px rgba(0, 0, 0, .8), 0 0 34px -12px var(--c2, var(--accent)); opacity: 0; transform: translateY(12px); transition: opacity .25s, transform .35s var(--ease);
+}
+.learn.on { opacity: 1; transform: none; }
+.learn-head { font-size: 12.5px; color: rgba(244, 244, 245, .7); }
+.learn input, .learn textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--line-2); border-radius: 12px; background: rgba(255, 255, 255, .07); color: #fff; font: 500 14.5px/1.45 'Manrope', sans-serif; padding: 9px 12px; }
+.learn .learn-title { margin-top: -8px; padding: 3px 6px; margin-left: -7px; width: calc(100% + 14px); border-color: transparent; background: none; font-size: 17px; font-weight: 700; } .learn .learn-title:hover { background: rgba(255, 255, 255, .06); }
+.learn textarea { resize: none; field-sizing: content; min-height: 62px; max-height: 180px; } .learn ::placeholder { color: rgba(244, 244, 245, .55); }
+.learn :is(input, textarea, button):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; } .learn [hidden] { display: none; }
+.learn-topics { display: flex; flex-wrap: wrap; gap: 6px; }
+.learn-chip { max-width: 100%; padding: 6px 12px; border: 1px solid color-mix(in srgb, var(--c2, var(--accent)) 45%, transparent); border-radius: 99px; background: none; color: #e6edff; font: 600 12.5px/1.3 'Manrope', sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.learn-chip:hover { background: rgba(255, 255, 255, .08); } .learn-chip.on { background: var(--c2, var(--accent)); border-color: transparent; color: #04101c; }
+.learn-note { margin: 0; font-size: 13px; font-weight: 600; color: #ffe2a0; } .learn-note:empty { display: none; }
+.learn-actions { display: flex; justify-content: flex-end; gap: 8px; }
+@media (prefers-reduced-motion: reduce) { .learn { transition: none; } }

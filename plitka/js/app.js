@@ -2658,6 +2658,7 @@ const STAR_SVG = '<svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.
     }, 2500);
   }
   // lists and notes shared with the phone (sync.js)
+  Searches.start(toast);
   Sync.start({
     lists: () => layout.map(it => ({ type: it.type, data: it.data, body: live.get(it.id)?.body, draw: () => renderWidget(it) })),
     save: saveLayout,

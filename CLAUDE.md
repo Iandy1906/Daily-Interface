@@ -56,6 +56,8 @@ plitka/
   js/brain.js          the "Neurons" card (type `brain`): map of an Obsidian vault, css/brain.css. Local REST API add-on at http://127.0.0.1:27123 (its https certificate is self-made, Chrome refuses it);
                        one POST /search/ (JsonLogic merge) returns [path, mtime, ...links] per note, POST /open/<path> opens one. Keys: `brainKey` (secret: never in data, backup or sync), `brain` = last map { at, notes }.
                        shape() picks the topics, build() makes the 3D shapes in short turns (no long tasks), drawing() is WebGL2 with its own glow. Bright tips and cells are notes; thin dim branches are decoration
+  js/learn.js          searches into Obsidian: a note per day and the "You looked up" card, css/learn.css. Key `searches` = { on, wait, ask } (never in backup or sync). widgets.js calls Searches.add(text, leaving), uses Brain.call/shape.
+                       New notes: PUT with If-None-Match: * (412 = the name is taken, take another one); only the day note gets lines (POST). Changes go through navigator.locks, since several hub tabs may be open
   sw.js                the phone page without a signal (network first, then cache); only registered on http(s)
   js/app.js            IIFE: настройки, тема, сетка, редактор, модалки, панель, тосты, хоткеи
 tests/e2e.mjs          Playwright-смоук (npm test)

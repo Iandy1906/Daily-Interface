@@ -4,6 +4,12 @@
 Минор — заметный этап (новая большая возможность или пачка), патч — только починки, мажор — крупный перелом (несовместимые данные, полная переделка).
 Версия живёт в `plitka/manifest.json` (её видно в панели настроек) и `package.json`.
 
+## 1.6.0 — searches in the brain
+- Searches from the hub's search bar go into Obsidian, one note per day ("Searches Jan 1, 2027"). Private searches, web addresses and sums are never saved. The brain button in the search bar pauses it.
+- Back on the hub, a small card asks once what you learned: one line, a topic (the one that fits is already picked, or a new one), and it becomes a note linked to the map. Skip it, or find it again with a right click on the search bar.
+- With Obsidian closed, everything waits in the browser and goes in later. Only new notes and lines in the day's own note are written: a note that already exists is never changed.
+- Works once Obsidian is connected on the Neurons card. What is waiting is in no backup, layout or phone sync.
+
 ## 1.5.0 — neurons
 - New "Neurons" card: a moving 3D map of the notes in Obsidian. Notes that others link to are cells, the notes around them are bright branch tips, and links between topics are fibres with light traveling along them. It grows as notes are written, and takes the colors of the chosen palette.
 - Point at a note to see its name and what it is linked with; click to open it in Obsidian.
