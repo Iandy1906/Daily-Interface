@@ -4,6 +4,12 @@
 Минор — заметный этап (новая большая возможность или пачка), патч — только починки, мажор — крупный перелом (несовместимые данные, полная переделка).
 Версия живёт в `plitka/manifest.json` (её видно в панели настроек) и `package.json`.
 
+## 1.5.0 — neurons
+- New "Neurons" card: a moving 3D map of the notes in Obsidian. Notes that others link to are cells, the notes around them are bright branch tips, and links between topics are fibres with light traveling along them. It grows as notes are written, and takes the colors of the chosen palette.
+- Point at a note to see its name and what it is linked with; click to open it in Obsidian.
+- Needs the free "Local REST API" add-on in Obsidian with its non-encrypted (HTTP) server on. It is reached only on this computer, and Chrome asks once. The card reads titles and links, not the text of notes. Until it is connected it shows sample notes; with Obsidian closed it shows the last map.
+- The add-on's key stays in the browser: not in backups, layouts or the phone sync. Not on the phone page, which cannot reach the computer's Obsidian.
+
 ## 1.4.0 — the prompt orb
 - New "Prompt orb" card, on the phone as its own "Prompt" screen: tap it, say what you need in plain words, tap again, and it gives back only a finished prompt for an AI, with its parameters (audience, tone, length, depth and so on). Typing works too.
 - Anything only you know is left as a highlighted blank to tap and fill in. "Change" adjusts the prompt by voice or typing. The last eight prompts are in the card's right-click menu.

@@ -53,6 +53,9 @@ plitka/
                        The big picture is handed over in strips so a new tab has no long tasks
                        data.past = last 8 { said, prompt }. Square brackets in a prompt are blanks to fill in
                        Server: think() in server/worker.js (Workers AI binding `AI`, free plan; PER_DAY per code). What the AI is told: server/prompt-writer.js. Workers AI has no local version: real answers only once published
+  js/brain.js          the "Neurons" card (type `brain`): map of an Obsidian vault, css/brain.css. Local REST API add-on at http://127.0.0.1:27123 (its https certificate is self-made, Chrome refuses it);
+                       one POST /search/ (JsonLogic merge) returns [path, mtime, ...links] per note, POST /open/<path> opens one. Keys: `brainKey` (secret: never in data, backup or sync), `brain` = last map { at, notes }.
+                       shape() picks the topics, build() makes the 3D shapes in short turns (no long tasks), drawing() is WebGL2 with its own glow. Bright tips and cells are notes; thin dim branches are decoration
   sw.js                the phone page without a signal (network first, then cache); only registered on http(s)
   js/app.js            IIFE: настройки, тема, сетка, редактор, модалки, панель, тосты, хоткеи
 tests/e2e.mjs          Playwright-смоук (npm test)
