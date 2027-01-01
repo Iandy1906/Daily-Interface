@@ -451,32 +451,54 @@ const Stocks = (() => {
   const INDEXES = [['^GSPC', 'S&P 500'], ['^IXIC', 'Nasdaq'], ['^DJI', 'Dow']];
   Widgets.market = {
     title: 'Market strip',
-    size: { w: 14, h: 1 }, min: { w: 6, h: 1 },
+    size: { w: 14, h: 1 }, min: { w: 2, h: 1 },
     defaults: { glass: true },
     settings: [GLASS_SETTING],
     render(body, data, ctx) {
-      let clock = 0;
+      let clock = 0, ro = null;
       const c = card(body, ctx, 30000, (box) => {
         box.classList.add('st-strip');
-        const cells = INDEXES.map(([, n]) => { const v = h('span', { class: 'st-row' }, '…'); return { el: h('div', { class: 'st-cell' }, h('small', {}, n), v), v }; });
+        const cells = INDEXES.map(([, n]) => { const v = h('span', { class: 'st-row' }, '…'); return { el: h('div', { class: 'st-cell' }, h('small', {}, n === 'S&P 500' ? ['S&P', h('i', {}, ' 500')] : n), v), v }; });
         const when = h('div', { class: 'st-cell st-when' });
         const left = (ms) => { const m = Math.max(1, Math.ceil(ms / MIN)), hh = Math.floor(m / 60), d = Math.floor(hh / 24); return d ? `${d} d ${hh % 24} h` : hh ? `${hh} h ${m % 60} min` : `${m} min`; };
         const paint = () => {
           const p = phase(), soon = p.next - Date.now() < 18 * 60 * MIN;
-          when.replaceChildren(h('small', {}, p.s === 'open' ? 'Market is open' : 'Market is closed'),
-            h('span', {}, `${p.s === 'open' ? 'Closes' : 'Opens'} ${soon ? '' : new Date(p.next).toLocaleDateString(I18N.locale(), { weekday: 'long' }) + ' '}${fmtTime(p.next)}`, h('span', { class: 'st-left' }, `, in ${left(p.next - Date.now())}`)));
+          when.replaceChildren(h('small', {}, h('i', {}, p.s === 'open' ? 'Open, closes in ' : 'Closed, opens in '), h('em', {}, p.s === 'open' ? 'Closes' : 'Opens'), h('i', {}, left(p.next - Date.now()))),
+            h('b', {}, `${soon ? '' : new Date(p.next).toLocaleDateString(I18N.locale(), { weekday: 'short' }) + ' '}${fmtTime(p.next)}`));
+          fit();
         };
-        box.replaceChildren(...cells.map(x => x.el), when);
+        // any size and shape: try every arrangement, keep the one with the largest text. Nothing is ever hidden;
+        // (small cards drop the cents and use shorter words: <i> is for full size, <em> for small);
+        // in a really tiny card the text stays readable and the card scrolls
+        const grid = h('div', { class: 'st-cells' }, ...cells.map(x => x.el), when);
+        function fit() {
+          const cs = getComputedStyle(box), W = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), H = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+          if (!grid.isConnected || W < 20 || H < 10) return;
+          const set = (cols, form, size, short) => { grid.classList.toggle('short', short); grid.dataset.form = form; grid.style.gridTemplateColumns = `repeat(${cols}, max-content)`; grid.style.fontSize = size + 'px'; };
+          let best = null;
+          grid.classList.add('measure');
+          for (const short of [false, true]) if (!short || best.k < 11.8) for (const cols of [4, 2, 1]) for (const form of ['two', 'line', 'tall']) {
+            set(cols, form, 20, short);
+            const k = Math.min(W / grid.offsetWidth, H / grid.offsetHeight) * 20;
+            if (!best || k > best.k * 1.05) best = { cols, form, k, short };
+          }
+          grid.classList.remove('measure');
+          set(best.cols, best.form, Math.max(9.5, Math.min(26, Math.floor(best.k * 9.8) / 10)), best.short);
+        }
+        box.replaceChildren(grid);
+        ro = new ResizeObserver(fit); ro.observe(box);
+        document.fonts?.ready.then(fit);
         paint(); clock = setInterval(paint, 15000);
         return async () => {
           try {
             const got = await many(INDEXES.map(([s]) => s), 29000);
-            cells.forEach((x, i) => { const q = got[INDEXES[i][0]]; x.v.replaceChildren(h('b', {}, money(q?.price)), pct(change(q?.price, q?.prev))); box.title = ''; });
+            cells.forEach((x, i) => { const q = got[INDEXES[i][0]]; const [a, cents] = money(q?.price).split('.'); x.v.replaceChildren(h('b', {}, a, cents ? h('i', {}, '.' + cents) : null), pct(change(q?.price, q?.prev))); });
+            box.title = ''; fit();
           } catch (e) { box.title = say(e); }
         };
       });
       ctx.menu(() => [['Refresh now', c.tick]]);
-      return { destroy() { clearInterval(clock); c.destroy(); } };
+      return { destroy() { clearInterval(clock); ro?.disconnect(); c.destroy(); } };
     },
   };
 
@@ -484,7 +506,7 @@ const Stocks = (() => {
   Object.assign(Widgets.bell, { group: 'info', desc: 'Your morning stocks with live levels and alerts', icon: WI(`<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z" ${F}/><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4M12 5V3"/>`) });
   Object.assign(Widgets.bellweek, { group: 'info', desc: 'Opening Bell stocks from the past week', icon: WI(`<rect x="3" y="4" width="18" height="17" rx="3" ${F}/><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2.5V6M16 2.5V6M7 17l3-4 3 2 4-5"/>`) });
   Object.assign(Widgets.watchlist, { group: 'info', desc: 'Any stocks you want to keep an eye on', icon: WI(`<rect x="3" y="4" width="18" height="16" rx="3" ${F}/><path d="M3 7h6M3 12h6M3 17h6M12 8l3-3 2 2 4-3M12 19l3-3 2 2 4-3"/>`) });
-  Object.assign(Widgets.market, { group: 'info', desc: 'The whole market and the next bell', icon: WI(`<rect x="2" y="8" width="20" height="8" rx="3" ${F}/>${LINE}`) });
+  Object.assign(Widgets.market, { group: 'info', desc: 'The whole market and the next bell, in any shape', icon: WI(`<rect x="2" y="8" width="20" height="8" rx="3" ${F}/>${LINE}`) });
 
   // a ready-made page with all four cards ("+ Stocks" in the list of layouts)
   const page = () => {

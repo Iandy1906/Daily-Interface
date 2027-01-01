@@ -6,7 +6,7 @@
 
 ## 1.1.0 — stock cards
 - Opening Bell: your morning stocks with live price, chart, volume and the high and low from before the bell. Point at the chart for details. The stock lights up for ten minutes when it crosses one of those levels.
-- Past Opening Bells (one week), My watchlist, and a market strip with the next bell. "+ Stocks" in the list of layouts makes a page with all four.
+- Past Opening Bells (one week), My watchlist, and a market strip with the next bell. "+ Stocks" in the list of layouts makes a page with all four. The market strip can be any size or shape: it rearranges itself and keeps every number.
 - Opening Bell fills itself in from plitka/bell-days.json when another program on the computer writes that file (kept out of git).
 - New optional access: query1.finance.yahoo.com, asked for with a button in the card.
 
