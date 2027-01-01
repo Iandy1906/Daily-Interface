@@ -6,6 +6,7 @@
   const SCREENS = {
     today: ['Today', ['clock', 'weather', 'habits', 'todo', 'links'], '<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>'],
     stocks: ['Stocks', ['market', 'bell', 'watchlist', 'bellweek'], '<path d="M4 4v16h16M8 15l3.500-4 3 2.500L20 7"/>'],
+    orb: ['Prompt', ['orb'], '<circle cx="12" cy="12" r="8.500"/><ellipse cx="12" cy="12" rx="8.500" ry="3.200" transform="rotate(-28 12 12)"/><circle cx="12" cy="12" r="1"/>'],
     notes: ['Notes', ['notes'], '<path d="M6 3h9l4 4v14H6zM9.500 11h6M9.500 14.500h6M9.500 18h4"/>'],
     colors: ['Settings', [], '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>'],
   };
@@ -118,7 +119,7 @@
     if (item.type === 'weather' && !item.data.city) return void rec.body.append(setup('Set your city', () => setCity(item)));
     const ctx = {
       id: item.id, settings: () => state, save: () => { size(rec); return save(); }, saveNow: save, rerender: () => render(item), modal: openModal, toast,
-      menu: (fn) => { rec.menu = fn; }, setBackground() {},
+      connect: openSettings, menu: (fn) => { rec.menu = fn; }, setBackground() {},
     };
     rec.inst = Widgets[item.type].render(rec.body, item.data, ctx) || null;
     if (item.type === 'links' && !item.data.links.length) rec.body.replaceChildren(setup('Add a link', () => rec.menu({ target: rec.body })[0][1]()));
@@ -222,7 +223,7 @@
   function openMenu(target, x, y) {
     const rec = cardAt(target);
     // text fields keep the phone's own menu (paste, select); a large chart is for sliding along
-    if (!rec || target.closest('input, textarea, .st-stock .st-hit')) return false;
+    if (!rec || target.closest('input, textarea, .st-stock .st-hit, .orb-ball')) return false;
     const items = menuOf(rec, target);
     if (!items.length) return false;
     popMenu(x, y, items);

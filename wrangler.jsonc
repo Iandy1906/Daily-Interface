@@ -8,8 +8,10 @@
     "directory": "./plitka",
     "binding": "ASSETS",
     "html_handling": "none",
-    "run_worker_first": ["/", "/prices/*", "/sync"]
+    "run_worker_first": ["/", "/prices/*", "/sync", "/hear", "/think"]
   },
+  // the free AI behind the prompt orb
+  "ai": { "binding": "AI" },
   // the private store for syncing (class Sync in server/worker.js); Cloudflare creates it by itself
   "durable_objects": { "bindings": [{ "name": "SYNC", "class_name": "Sync" }] },
   "exports": { "Sync": { "type": "durable-object", "storage": "sqlite" } }

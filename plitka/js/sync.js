@@ -363,5 +363,12 @@ const Sync = (() => {
     };
   }
 
-  return { start, open, join, stop, when, get on() { return !!cfg && !cfg.gone; }, get gone() { return !!cfg?.gone; }, _: { flat, view, merge, adopt, write, blend, prune, seal, unseal, keysOf, tidy, valid, run } };
+  // for the prompt orb: the same address and the same proof as syncing
+  async function post(path, body, type) {
+    if (!cfg || cfg.gone) throw new Error('not connected');
+    const k = keys?.code === cfg.code ? keys : await keysOf(cfg.code);
+    return fetch(cfg.url + path, { method: 'POST', body, headers: { Authorization: 'Bearer ' + k.room, 'Content-Type': type }, cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(60000) });
+  }
+
+  return { start, open, join, stop, when, post, get on() { return !!cfg && !cfg.gone; }, get gone() { return !!cfg?.gone; }, _: { flat, view, merge, adopt, write, blend, prune, seal, unseal, keysOf, tidy, valid, run } };
 })();

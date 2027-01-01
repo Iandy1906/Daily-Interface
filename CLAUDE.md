@@ -48,6 +48,11 @@ plitka/
   js/sync.js           tasks, habits, notes, links, stock lists and bellDays shared by the hub and the phone (Sync.start/open/join/stop), css/sync.css. Three-way merge per item: the card keeps the state after the
                        last sync in data.sync.base; the package is { key: [value, time] }, null = deleted. Key `sync` = { url, code, fresh?, gone? }. Store.set sends `torii:saved`.
                        Server: /sync in server/worker.js, class Sync (Durable Object). The code never leaves the devices. Changing a card's list needs no extra work, just ctx.save()
+  js/orb.js            the "Prompt orb" card (type `orb`) and its window, css/orb.css. Records (MediaRecorder → 16 kHz WAV), /hear gives the text, /think the prompt, both through Sync.post (needs the sync code).
+                       The ball: Blender renders (scripts/orb-blender.py) in plitka/img/orb-*.webp, drawn by a WebGL2 shader (glassOrb); the silk's R, G, B are bands for --c1..--c3. orb-still.webp shows until it is loaded.
+                       The big picture is handed over in strips so a new tab has no long tasks
+                       data.past = last 8 { said, prompt }. Square brackets in a prompt are blanks to fill in
+                       Server: think() in server/worker.js (Workers AI binding `AI`, free plan; PER_DAY per code). What the AI is told: server/prompt-writer.js. Workers AI has no local version: real answers only once published
   sw.js                the phone page without a signal (network first, then cache); only registered on http(s)
   js/app.js            IIFE: настройки, тема, сетка, редактор, модалки, панель, тосты, хоткеи
 tests/e2e.mjs          Playwright-смоук (npm test)
