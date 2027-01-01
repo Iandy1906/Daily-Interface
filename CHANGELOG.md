@@ -8,6 +8,8 @@
 - New look: dark glass with lit edges that brighten near the mouse, a color for each kind of card, wide glowing digits, and a large ring behind the cards that shows the real time (outer arc the day, middle the hour, inner the minute).
 - Colors button next to the pencil: Reactor, Aurora, Nebula, Blue fire, Redline, Stealth, and Soft glass (the look before this version). Each layout keeps its own. Your own picture stays as the background.
 - Links: "Big with names" style. Picks the biggest icons that fit the card, with the name beside or under each one.
+- Links share the card evenly: every row reaches both edges for any number of links, and adding or deleting one rearranges them.
+- Market strip: small tiles with a live chart each, up to 20 stocks, ETFs or indexes of your choice (+ adds, right click removes or reorders). Point at a chart for price, open, high, low and volume; click for the big chart. Starts with four indexes and SPY, QQQ, SMH, GLD.
 - Stock charts glow, and their line is never red or green, since those mean down and up.
 
 ## 1.1.0 — stock cards

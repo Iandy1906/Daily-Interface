@@ -98,6 +98,12 @@ const Looks = (() => {
   style.options = [['cards', 'Big with names'], ...style.options];
   Widgets.links.defaults.style = 'cards';
   const pen = document.createElement('canvas').getContext('2d');
+  // shares items out so that every row is full: 7 in two rows are 4 and 3, and both reach the edges
+  function spread(items, rows) {
+    const n = items.length;
+    let i = 0;
+    for (let r = 0; r < rows; r++) for (let k = Math.ceil((n - i) / (rows - r)), e = i + k; i < e; i++) items[i].style.setProperty('--k', k);
+  }
   // tries every number of columns and both forms (name beside or under the icon); the largest icon wins
   function fitLinks(wrap) {
     const links = [...wrap.querySelectorAll('.link')], W = wrap.clientWidth - 20, H = wrap.clientHeight - 20, n = links.length;
@@ -107,13 +113,13 @@ const Looks = (() => {
     const G = 8;
     let best = null;
     // first with whole names, then with long names shortened, then icons alone (the name shows on hover)
-    for (const [form, text, pad, air] of [['', full, 34, 16], ['tight', Math.min(full, 4.2), 26, 9], ['bare', 0, 8, 6]]) if (!best) for (let cols = 1; cols <= n; cols++) {
+    for (const [step, form, text, pad, air] of [[0, '', full, 34, 16], [0, 'tight', full, 26, 9], [1, 'tight', Math.min(full, 4.2), 26, 9], [2, 'bare', 0, 8, 6]]) if (!best || best.step === step) for (let cols = 1; cols <= n; cols++) {
       const rows = Math.ceil(n / cols), w = (W - G * (cols - 1)) / cols, hh = (H - G * (rows - 1)) / rows;
       for (const side of form === 'bare' ? [true] : [true, false]) for (let ico = 84; ico >= 22; ico -= 2) {
         const font = Math.max(13, Math.min(19, ico * .36)), ok = side ? ico + 10 <= hh && ico + pad + text * font <= w : ico + font * 1.3 + air <= hh && Math.max(ico + 12, text * font + 10) <= w;
         if (!ok) continue;
-        const empty = cols * rows - n, score = ico - empty * 2 + (side ? 1 : 0);
-        if (!best || score > best.score) best = { cols, side, ico, font, score, form };
+        const empty = cols * rows - n, score = ico - (empty ? 40 / cols : 0) + (side ? 0 : 3) - (form ? 6 : 0);
+        if (!best || score > best.score) best = { cols, side, ico, font, score, form, step };
         break;
       }
     }
@@ -121,7 +127,9 @@ const Looks = (() => {
     if (!best) { const cols = Math.max(1, Math.floor(W / (62 + full * 13))); best = { cols, side: true, ico: 26, font: 13 }; }
     wrap.classList.toggle('under', !best.side);
     for (const f of ['tight', 'bare']) wrap.classList.toggle(f, best.form === f);
-    wrap.style.cssText += `;--cols:${best.cols};--ico:${best.ico}px;--f:${best.font.toFixed(1)}px`;
+    spread(links, Math.ceil(n / best.cols));
+    wrap.classList.toggle('one', best.cols === 1);
+    wrap.style.cssText += `;--rows:${Math.ceil(n / best.cols)};--ico:${best.ico}px;--f:${best.font.toFixed(1)}px`;
   }
   const render = Widgets.links.render;
   Widgets.links.render = function (body, data, ctx) {
@@ -134,5 +142,5 @@ const Looks = (() => {
     return { destroy() { ro.disconnect(); inst?.destroy?.(); } };
   };
 
-  return { LIST, FX, get, presetId, apply, upgrade };
+  return { LIST, FX, get, presetId, apply, upgrade, spread };
 })();

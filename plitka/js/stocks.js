@@ -30,6 +30,7 @@ const Stocks = (() => {
   const fmtTime = (t) => new Date(t).toLocaleTimeString(I18N.locale(), { hour: 'numeric', minute: '2-digit' });
   const fmtDay = (d, o) => new Date(d + 'T12:00:00').toLocaleDateString(I18N.locale(), o);
   const money = (v) => Number.isFinite(v) ? v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: Math.abs(v) < 1 ? 4 : 2 }) : '—';
+  const usd = (t, v) => (t[0] === '^' ? '' : '$') + money(v); // an index is counted in points
   const volume = (v) => v.toLocaleString('en-US', { notation: v < 1e4 ? 'standard' : 'compact', maximumFractionDigits: 1 });
   const change = (now, was) => Number.isFinite(now) && was > 0 ? (now / was - 1) * 100 : NaN;
   const pct = (v) => Number.isFinite(v) ? h('span', { class: 'st-pct ' + (v < 0 ? 'dn' : 'up') }, `${v < 0 ? '▼' : '▲'} ${Math.abs(v).toFixed(2)}%`) : h('span', { class: 'st-pct' }, '—');
@@ -81,8 +82,8 @@ const Stocks = (() => {
     const prev = days.filter(x => x.d < day).at(-1)?.c ?? (d ? NaN : meta.chartPreviousClose);
     const price = d ? days.find(x => x.d === day)?.c ?? reg.at(-1)?.c : reg.length ? meta.regularMarketPrice : pre.at(-1)?.c ?? meta.regularMarketPrice;
     return {
-      t, day, bell, close, pre, reg, prev, price, name: meta.shortName || meta.longName || t,
-      last: !d && reg.length ? meta.regularMarketTime * 1000 : bars.at(-1)?.t, after: !d && post.length ? post.at(-1).c : null,
+      t, label: label(t), day, bell, close, pre, reg, prev, price, name: meta.shortName || meta.longName || t,
+      last: !d && reg.length ? meta.regularMarketTime * 1000 : bars.at(-1)?.t, after: !d && post.length && t[0] !== '^' ? post.at(-1).c : null,
       hi: pre.length ? Math.max(...pre.map(b => b.h)) : NaN, lo: pre.length ? Math.min(...pre.map(b => b.l)) : NaN,
     };
   }
@@ -90,7 +91,8 @@ const Stocks = (() => {
   const many = (list, maxAge = 10000) => !list.length ? Promise.resolve({}) : load(`/v8/finance/spark?symbols=${list.map(sym).join(',')}&range=1d&interval=5m`, maxAge, (j) =>
     Object.fromEntries(Object.entries(j).filter(([, v]) => v?.close).map(([k, v]) => {
       const line = v.close.filter(Number.isFinite);
-      return [k, { price: line.at(-1), prev: v.chartPreviousClose ?? v.previousClose, line }];
+      const bars = (v.timestamp || []).map((t, i) => ({ t: t * 1000, c: v.close[i] })).filter(b => Number.isFinite(b.c));
+      return [k, { price: line.at(-1), prev: v.chartPreviousClose ?? v.previousClose, line, bars }];
     })));
 
   // ---------- above, between or below the prices from before the bell ----------
@@ -122,14 +124,15 @@ const Stocks = (() => {
     if (!tip) document.body.append(tip = h('div', { class: 'st-tip', translate: 'no' }));
     const row = (k, v) => h('div', {}, h('span', {}, k), h('b', {}, v));
     const c = change(b.c, q.prev);
-    tip.replaceChildren(h('div', { class: 'st-tip-h' }, `${q.t}, ${fmtTime(b.t)}`), h('div', { class: 'st-tip-p' }, '$' + money(b.c), pct(c)),
-      row('Open', money(b.o)), row('High', money(b.h)), row('Low', money(b.l)), row('Volume', b.t < q.bell ? 'not reported' : volume(b.v)));
+    tip.replaceChildren(h('div', { class: 'st-tip-h' }, `${q.label || q.t}, ${fmtTime(b.t)}`), h('div', { class: 'st-tip-p' }, usd(q.t, b.c), pct(c)),
+      ...(b.o ? [row('Open', money(b.o)), row('High', money(b.h)), row('Low', money(b.l)), row('Volume', b.t < q.bell || !q.reg.some(x => x.v) ? 'not reported' : volume(b.v))] : [h('div', { class: 'st-tip-h' }, 'Loading details…')]));
     const w = tip.offsetWidth, hh = tip.offsetHeight;
     tip.style.left = Math.max(8, x + 18 + w > innerWidth - 8 ? x - 18 - w : x + 18) + 'px';
     tip.style.top = Math.min(innerHeight - hh - 8, Math.max(8, y - hh / 2)) + 'px';
   }
   let charts = 0;
-  function chart() {
+  // mini — the small one in the market strip: from the bell on, with a dashed line at yesterday's close
+  function chart(mini = false) {
     const gid = 'st-g' + ++charts;
     const pic = h('div', { class: 'st-pic' }), dot = h('i', { class: 'st-dot', hidden: true }), line = h('i', { class: 'st-cross', hidden: true });
     const hit = h('div', { class: 'st-hit', tabindex: '0', role: 'img' });
@@ -137,16 +140,16 @@ const Stocks = (() => {
     let q = null, geo = null, on = null; // on — what the cursor points at: { t, x, y }
     function draw() {
       const W = pic.clientWidth, H = pic.clientHeight;
-      if (!q || W < 40 || H < 24) return;
-      const from = q.bell - 60 * MIN, bars = [...q.pre, ...q.reg].filter(b => b.t >= from);
+      if (!q || W < (mini ? 20 : 40) || H < (mini ? 12 : 24)) return;
+      const from = mini ? q.bell : q.bell - 60 * MIN, bars = [...q.pre, ...q.reg].filter(b => b.t >= from);
       if (!bars.length) { pic.replaceChildren(); geo = null; return; }
       const step = bars.length > 1 ? Math.max(MIN, Math.min(...bars.slice(1).map((b, i) => b.t - bars[i].t))) : MIN;
-      const R = W > 200 ? 74 : 0, x1 = q.reg.length ? q.close : q.bell + 30 * MIN, PW = W - R;
+      const R = W > 200 && !mini ? 74 : 0, x1 = q.reg.length ? q.close : q.bell + 30 * MIN, PW = W - R;
       let hi = Math.max(...bars.map(b => b.c)), lo = Math.min(...bars.map(b => b.c));
       const span = hi - lo || hi * .002;
-      const lv = [['High', q.hi], ['Low', q.lo]].filter(([, v]) => Number.isFinite(v) && v < hi + span * .8 && v > lo - span * .8);
+      const lv = (mini ? [['', q.prev]] : [['High', q.hi], ['Low', q.lo]]).filter(([, v]) => Number.isFinite(v) && v < hi + span * .8 && v > lo - span * .8);
       for (const [, v] of lv) { hi = Math.max(hi, v); lo = Math.min(lo, v); }
-      const VH = H > 90 ? H * .2 : 0, X = (t) => (t - from) / (x1 - from) * PW, Y = (v) => 7 + (hi - v) / (hi - lo || 1) * (H - 14 - VH);
+      const pad = mini ? 3 : 7, VH = H > 90 ? H * .2 : 0, X = (t) => (t - from) / (x1 - from) * PW, Y = (v) => pad + (hi - v) / (hi - lo || 1) * (H - 2 * pad - VH);
       const vols = bars.map(b => b.v).filter(Boolean).sort((a, b) => a - b), vm = vols[Math.floor(vols.length * .98)] || 1, // one huge minute must not flatten the rest
         bw = Math.max(1, step / (x1 - from) * PW * .7);
       const ys = lv.map(([, v]) => Y(v));
@@ -160,7 +163,7 @@ const Stocks = (() => {
         `<polygon class="area" fill="url(#${gid})" points="${n(X(bars[0].t))},${H} ${bars.map(b => `${n(X(b.t))},${n(Y(b.c))}`).join(' ')} ${n(X(bars.at(-1).t))},${H}"/>` +
         `<polyline class="ln" points="${bars.map(b => `${n(X(b.t))},${n(Y(b.c))}`).join(' ')}"/></svg>`;
       geo = { X, Y, bars };
-      hit.setAttribute('aria-label', `${q.t} price chart. Use the left and right arrow keys for details.`);
+      hit.setAttribute('aria-label', `${q.label || q.t} price chart. Use the left and right arrow keys for details.${mini ? ' Press Enter for the big chart.' : ''}`);
       if (on) point(on);
     }
     function point(p) {
@@ -290,14 +293,14 @@ const Stocks = (() => {
   // one stock with its chart. past — a past day, with what happened since
   function panel(s, past, every) {
     const name = h('span', { class: 'st-name' }), px = h('b', { class: 'st-px' }, '…'), ch = h('span'), note = h('div', { class: 'st-note', 'aria-live': 'polite' }), zone = h('div'), g = chart();
-    const el = h('section', { class: 'st-stock', translate: 'no' }, h('div', { class: 'st-row' }, h('strong', {}, s.t), name), h('div', { class: 'st-row' }, px, ch), g.el, zone, note);
+    const el = h('section', { class: 'st-stock', translate: 'no' }, h('div', { class: 'st-row' }, h('strong', {}, INDEXES[s.t] || s.t), name), h('div', { class: 'st-row' }, px, ch), g.el, zone, note);
     return {
       el, destroy: g.destroy,
       async update(since) {
         try {
           const q = await quote(s.t, past, every - 1000);
           if (s.hi && s.lo) { q.hi = s.hi; q.lo = s.lo; }
-          name.textContent = q.name; px.textContent = '$' + money(q.price); ch.replaceChildren(pct(change(q.price, q.prev)));
+          name.textContent = q.name; px.textContent = usd(q.t, q.price); ch.replaceChildren(pct(change(q.price, q.prev)));
           g.set(q);
           const stale = !past && q.day !== today(); // no trades yet this morning: the chart is still the day before
           const zb = stale ? null : zoneBar(q); zone.replaceChildren(...(zb ? [zb] : []));
@@ -452,57 +455,158 @@ const Stocks = (() => {
     },
   };
 
-  const INDEXES = [['^GSPC', 'S&P 500'], ['^IXIC', 'Nasdaq'], ['^DJI', 'Dow']];
+  // ---------- market strip: small tiles with a live chart; a click opens the big one ----------
+  const INDEXES = { '^GSPC': 'S&P 500', '^IXIC': 'Nasdaq', '^DJI': 'Dow', '^RUT': 'Russell', '^NDX': 'Nasdaq 100', '^VIX': 'VIX' };
+  // what people type for an index → its name at Yahoo
+  const ALIAS = { SPX: '^GSPC', IXIC: '^IXIC', DJI: '^DJI', RUT: '^RUT', NDX: '^NDX', VIX: '^VIX' };
+  const typed = (t) => Object.keys(ALIAS).find(k => ALIAS[k] === t) || t;
+  const label = (t) => INDEXES[t] || t;
+  const STRIP_MAX = 20; // as many as one request to Yahoo can hold
+
+  let closeBig = null;
+  // a large chart next to the tile, with everything the other stock cards show
+  function openBig(t, anchor, onRemove) {
+    const same = closeBig?.t === t;
+    closeBig?.();
+    if (same) return;
+    const p = panel({ t }, null, 15000);
+    const el = h('div', { class: 'st-pop', role: 'dialog', 'aria-label': `${label(t)} chart`, tabindex: '-1' }, p.el,
+      h('button', { type: 'button', class: 'st-btn', onclick: () => { closeBig(); onRemove(); } }, 'Remove from strip'));
+    document.body.append(el);
+    const r = anchor.getBoundingClientRect(), W = el.offsetWidth, H = el.offsetHeight;
+    el.style.left = Math.max(8, Math.min(innerWidth - W - 8, r.left + r.width / 2 - W / 2)) + 'px';
+    el.style.top = (r.bottom + 10 + H < innerHeight ? r.bottom + 10 : Math.max(8, r.top - H - 10)) + 'px';
+    el.focus({ preventScroll: true });
+    p.update();
+    const timer = setInterval(() => { if (!document.hidden) p.update(); }, 15000);
+    const onDown = (e) => { if (!el.contains(e.target) && !anchor.contains(e.target)) closeBig?.(); };
+    const onKey = (e) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); closeBig?.(); anchor.querySelector('.st-hit')?.focus({ preventScroll: true }); } };
+    document.addEventListener('mousedown', onDown, true); window.addEventListener('keydown', onKey, true);
+    closeBig = Object.assign(() => {
+      clearInterval(timer); p.destroy(); el.remove(); closeBig = null;
+      document.removeEventListener('mousedown', onDown, true); window.removeEventListener('keydown', onKey, true);
+    }, { t, anchor });
+  }
+
+  // one tile. The line comes from the shared request; open, high, low and volume load when the cursor arrives
+  function tile(t, onRemove) {
+    const g = chart(true), nums = h('span', { class: 'st-row' }, '…'), text = h('div', { class: 'st-tx' }, h('small', {}, label(t)), nums);
+    const el = h('div', { class: 'st-cell', 'data-t': t, translate: 'no' }, text, g.el);
+    let base = null, full = null;
+    const show = () => { if (base) g.set(full && full.day === base.day ? { ...base, reg: full.reg } : base); };
+    const details = async () => {
+      if (!base) return;
+      try { full = await quote(t, base.day === today() ? null : base.day, 29000); show(); } catch (e) { console.info('[stocks]', e?.message); }
+    };
+    el.addEventListener('pointerenter', details);
+    el.addEventListener('focusin', details);
+    el.addEventListener('click', () => openBig(t, el, onRemove));
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); openBig(t, el, onRemove); } });
+    return {
+      el, text,
+      set(q) {
+        const v = change(q?.price, q?.prev), big = q?.price >= 1000;
+        nums.replaceChildren(h('b', {}, !q ? '—' : big ? Math.round(q.price).toLocaleString('en-US') : money(q.price)), pct(v));
+        el.classList.toggle('up', v >= 0); el.classList.toggle('dn', v < 0);
+        if (!q?.bars.length) return;
+        const day = ny(q.bars.at(-1).t).d;
+        base = { t, label: label(t), day, bell: bellOf(day), close: closeOf(day), pre: [], reg: q.bars, prev: q.prev, price: q.price, hi: NaN, lo: NaN };
+        show();
+        if (full && el.matches(':hover, :focus-within')) details();
+      },
+      destroy() { if (closeBig?.anchor === el) closeBig(); g.destroy(); },
+    };
+  }
+
   Widgets.market = {
     title: 'Market strip',
-    size: { w: 14, h: 1 }, min: { w: 2, h: 1 },
-    defaults: { glass: true },
+    size: { w: 14, h: 2 }, min: { w: 2, h: 1 },
+    defaults: { glass: true, items: ['^GSPC', '^IXIC', '^DJI', '^RUT', 'SPY', 'QQQ', 'SMH', 'GLD'] },
     settings: [GLASS_SETTING],
     render(body, data, ctx) {
-      let clock = 0, ro = null;
+      const clean = (l) => [...new Set((Array.isArray(l) ? l : []).filter(t => typeof t === 'string' && TICKER.test(t)))].slice(0, STRIP_MAX);
+      data.items = clean(data.items);
+      let clock = 0, ro = null, tiles = [], built = null;
+      const clear = () => { tiles.forEach(x => x.destroy()); tiles = []; };
+      const save = (list) => { data.items = clean(list); ctx.save(); c.tick(); };
+      const remove = (t) => { const was = data.items; save(was.filter(x => x !== t)); ctx.toast(`${label(t)} removed`, 'Вернуть', () => save(was)); };
+      const edit = (all) => ctx.modal({
+        title: all ? 'Market strip list' : 'Add to the market strip',
+        fields: [{ key: 'text', label: 'Stocks, ETFs or indexes, with spaces between them', type: 'text', value: all ? data.items.map(typed).join(' ') : '', placeholder: 'AAPL VTI XLF', required: true }],
+        submit: 'Save',
+        onSubmit: async (v) => {
+          const list = v.text.trim().split(/[\s,;]+/).filter(Boolean).map(w => { const t = ticker(w); return ALIAS[t] || t; });
+          const fresh = [...new Set(list)].filter(t => !data.items.includes(t)), bad = fresh.filter(t => !TICKER.test(t));
+          let trouble = null;
+          await Promise.all(fresh.filter(t => !bad.includes(t)).slice(0, STRIP_MAX).map(t => quote(t).catch(e => { if (e.code === 'unknown') bad.push(t); else trouble = e; })));
+          if (trouble) return ctx.toast(say(trouble));
+          if (bad.length) ctx.toast(`Not found: ${bad.join(', ').slice(0, 60)}`);
+          const next = [...(all ? [] : data.items), ...list.filter(t => !bad.includes(t))];
+          if (new Set(next).size > STRIP_MAX) ctx.toast(`The strip holds ${STRIP_MAX}`);
+          if (next.length) save(next);
+        },
+      });
       const c = card(body, ctx, 30000, (box) => {
         box.classList.add('st-strip');
-        const cells = INDEXES.map(([, n]) => { const v = h('span', { class: 'st-row' }, '…'); return { el: h('div', { class: 'st-cell' }, h('small', {}, n === 'S&P 500' ? ['S&P', h('i', {}, ' 500')] : n), v), v }; });
-        const when = h('div', { class: 'st-cell st-when' });
-        const left = (ms) => { const m = Math.max(1, Math.ceil(ms / MIN)), hh = Math.floor(m / 60), d = Math.floor(hh / 24); return d ? `${d} d ${hh % 24} h` : hh ? `${hh} h ${m % 60} min` : `${m} min`; };
+        const when = h('div', { class: 'st-tx' }), grid = h('div', { class: 'st-cells' });
+        const last = h('div', { class: 'st-cell st-when' }, when, h('button', { type: 'button', class: 'st-add', title: 'Add stocks or ETFs', 'aria-label': 'Add stocks or ETFs', onclick: () => edit(false) }, '+'));
+        const left = (ms) => { const m = Math.max(1, Math.ceil(ms / MIN)), hh = Math.floor(m / 60), d = Math.floor(hh / 24); return d ? `${d} d ${hh % 24} h` : hh ? `${hh} h ${m % 60} m` : `${m} min`; };
         const paint = () => {
           const p = phase(), soon = p.next - Date.now() < 18 * 60 * MIN;
-          when.replaceChildren(h('small', {}, h('i', {}, p.s === 'open' ? 'Open, closes in ' : 'Closed, opens in '), h('em', {}, p.s === 'open' ? 'Closes' : 'Opens'), h('i', {}, left(p.next - Date.now()))),
-            h('b', {}, `${soon ? '' : new Date(p.next).toLocaleDateString(I18N.locale(), { weekday: 'short' }) + ' '}${fmtTime(p.next)}`));
-          fit();
+          when.replaceChildren(h('small', {}, `${p.s === 'open' ? 'Closes' : 'Opens'} in ${left(p.next - Date.now())}`),
+            h('span', { class: 'st-row' }, h('b', {}, `${soon ? '' : new Date(p.next).toLocaleDateString(I18N.locale(), { weekday: 'short' }) + ' '}${fmtTime(p.next)}`)));
         };
-        // any size and shape: try every arrangement, keep the one with the largest text. Nothing is ever hidden;
-        // (small cards drop the cents and use shorter words: <i> is for full size, <em> for small);
-        // in a really tiny card the text stays readable and the card scrolls
-        const grid = h('div', { class: 'st-cells' }, ...cells.map(x => x.el), when);
+        // any size and shape: tries every number of columns and both forms (chart beside or under the numbers) and keeps the best.
+        // Too small for all of them: readable tiles, and the card scrolls
         function fit() {
           const cs = getComputedStyle(box), W = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), H = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
           if (!grid.isConnected || W < 20 || H < 10) return;
-          const set = (cols, form, size, short) => { grid.classList.toggle('short', short); grid.dataset.form = form; grid.style.gridTemplateColumns = `repeat(${cols}, max-content)`; grid.style.fontSize = size + 'px'; };
-          let best = null;
+          const cells = [...grid.children], n = cells.length, G = 6;
           grid.classList.add('measure');
-          for (const short of [false, true]) if (!short || best.k < 11.8) for (const cols of [4, 2, 1]) for (const form of ['two', 'line', 'tall']) {
-            set(cols, form, 20, short);
-            const k = Math.min(W / grid.offsetWidth, H / grid.offsetHeight) * 20;
-            if (!best || k > best.k * 1.05) best = { cols, form, k, short };
-          }
+          const em = Math.max(...tiles.map(x => x.text.offsetWidth), when.offsetWidth + 24) / 20; // widest text
           grid.classList.remove('measure');
-          set(best.cols, best.form, Math.max(9.5, Math.min(26, Math.floor(best.k * 9.8) / 10)), best.short);
+          let best = null;
+          for (let cols = 1; cols <= n; cols++) {
+            const rows = Math.ceil(n / cols), w = (W - G * (cols - 1)) / cols - 14, hh = (H - G * (rows - 1)) / rows - 6;
+            for (let f = 14; f >= 10.5; f -= .5) for (const form of ['side', 'stack', 'text']) {
+              const tw = em * f, th = 2.5 * f, cw = form === 'side' ? w - tw - 8 : w, ch = form === 'side' ? hh : hh - th - 2;
+              if (tw > w || th > hh || (form !== 'text' && (cw < 26 || ch < 16))) continue;
+              const area = form === 'text' ? 0 : Math.sqrt(Math.min(cw, 260) * Math.min(ch, 110)), score = f * 5 + area + (area ? 30 : 0) - (n % rows ? 6 : 0);
+              if (!best || score > best.score) best = { rows, f, form, score };
+            }
+          }
+          grid.classList.toggle('over', !best); grid.classList.remove('row');
+          if (!best) {
+            const f = 11, one = H < 2 * (2.5 * f + 6) + G, need = em * f + 14 + (one ? 56 : 34), cols = one ? n : Math.max(1, Math.floor((W + G) / (need + G)));
+            best = { rows: Math.ceil(n / cols), f, form: one || W >= need ? 'side' : 'text' };
+            grid.classList.toggle('row', one); grid.style.setProperty('--need', Math.ceil(need) + 'px');
+          }
+          grid.dataset.form = best.form; grid.style.fontSize = best.f + 'px';
+          Looks.spread(cells, best.rows);
+          grid.style.setProperty('--rows', best.rows);
         }
+        // a one-row strip that scrolls sideways follows a normal mouse wheel too
+        box.addEventListener('wheel', (e) => { if (grid.classList.contains('row') && !e.deltaX) box.scrollLeft += e.deltaY; }, { passive: true });
         box.replaceChildren(grid);
         ro = new ResizeObserver(fit); ro.observe(box);
         document.fonts?.ready.then(fit);
         paint(); clock = setInterval(paint, 15000);
         return async () => {
+          const key = data.items.join();
+          if (key !== built) { built = key; clear(); tiles = data.items.map(t => tile(t, () => remove(t))); grid.replaceChildren(...tiles.map(x => x.el), last); fit(); }
           try {
-            const got = await many(INDEXES.map(([s]) => s), 29000);
-            cells.forEach((x, i) => { const q = got[INDEXES[i][0]]; const [a, cents] = money(q?.price).split('.'); x.v.replaceChildren(h('b', {}, a, cents ? h('i', {}, '.' + cents) : null), pct(change(q?.price, q?.prev))); });
+            const list = data.items, got = await many(list, 29000);
+            if (list !== data.items) return;
+            tiles.forEach((x, i) => x.set(got[list[i]]));
             box.title = ''; fit();
           } catch (e) { box.title = say(e); }
         };
       });
-      ctx.menu(() => [['Refresh now', c.tick]]);
-      return { destroy() { clearInterval(clock); ro?.disconnect(); c.destroy(); } };
+      ctx.menu((e) => {
+        const t = e.target.closest('.st-cell')?.dataset.t;
+        return [['Add stocks or ETFs', () => edit(false)], ['Change the list or order', () => edit(true)], ['Refresh now', c.tick], ...(t ? [null, [`Remove ${label(t)}`, () => remove(t), 'danger']] : [])];
+      });
+      return { destroy() { clearInterval(clock); ro?.disconnect(); clear(); c.destroy(); } };
     },
   };
 
