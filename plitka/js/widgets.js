@@ -442,7 +442,8 @@ const Widgets = {
       // при наведении на строку вокруг иконки поисковика один раз пробегает обводка — видно, что это кнопка выбора
       engineBtn.innerHTML = '<span class="eng-ico"></span>';
       const engIco = engineBtn.firstChild;
-      const form = h('form', { class: `w-search h-${data.height}` }, engineBtn, input, result, ghostBtn, go);
+      const brain = window.Searches?.button(ctx); // learn.js: searches are saved in Obsidian
+      const form = h('form', { class: `w-search h-${data.height}` }, engineBtn, input, result, ghostBtn, ...(brain ? [brain.el] : []), go);
       if (!data.recent && data.history?.length) { data.history = []; ctx.save(); }
 
       const paint = () => {
@@ -495,12 +496,14 @@ const Widgets = {
         const target = asUrl ? normalizeUrl(q) : e.url ? e.url + encodeURIComponent(text) : null;
         const run = () => target ? open(target, mode) : openSearch(text, mode);
         closeRecent();
+        // private searches, addresses and sums are not saved
+        const kept = mode !== 'incognito' && !asUrl && calc(q) == null ? window.Searches?.add(text, mode === 'here') : null;
         if (data.recent && mode !== 'incognito') { // инкогнито-запросы не запоминаем
           data.history = [q, ...(data.history || []).filter(x => x !== q)].slice(0, 6);
           // уходим со страницы только после записи — иначе отложенное сохранение не успеет
-          if (mode === 'here') { ctx.saveNow().finally(run); return; }
+          if (mode === 'here') { Promise.allSettled([ctx.saveNow(), kept]).then(run); return; }
           ctx.save();
-        }
+        } else if (kept && mode === 'here') { kept.finally(run); return; }
         run();
         if (mode !== 'here') { input.value = ''; onInput(); }
       };
@@ -535,6 +538,7 @@ const Widgets = {
       ctx.menu((e) => e.target.closest('input') ? [] : [
         ...(data.showEngine !== false ? [['Выбрать поисковик', () => engineBtn.click()]] : []),
         ['Следующий поиск — в инкогнито', toggleGhost, ghost ? 'checked' : ''],
+        ...(window.Searches?.menu(ctx) || []),
         ...(data.history?.length ? [['Очистить недавние', () => { data.history = []; ctx.save(); closeRecent(); ctx.toast('Недавние очищены'); }]] : []),
       ]);
 
@@ -599,7 +603,7 @@ const Widgets = {
       });
 
       body.append(form);
-      return { destroy: () => { closeRecent(); document.querySelector('.engine-menu')?.remove(); } };
+      return { destroy: () => { closeRecent(); brain?.destroy(); document.querySelector('.engine-menu')?.remove(); } };
     },
   },
 

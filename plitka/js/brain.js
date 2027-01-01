@@ -1,6 +1,6 @@
 // "Neurons": a map of the notes in Obsidian. Topics (notes that others link to) are cells, the notes around them are the bright branch tips,
 // and links between topics are fibres with light running along them.
-// Reads titles and links only, through the "Local REST API" add-on in Obsidian, on this computer. The add-on's key has its own place in Store
+// The card reads titles and links only (learn.js writes the searches), through the "Local REST API" add-on in Obsidian, on this computer. The add-on's key has its own place in Store
 // (`brainKey`): never in the card's data, a backup, a layout or the phone sync. The last map is kept in `brain`, for when Obsidian is closed.
 (() => {
   const ADDRESS = 'http://127.0.0.1:27123', ORIGINS = { origins: [ADDRESS.replace(/:\d+$/, '') + '/*'] };
@@ -12,7 +12,7 @@
     let r;
     try { r = await fetch(ADDRESS + path, { ...init, cache: 'no-store', signal: AbortSignal.timeout(8000), headers: { Authorization: 'Bearer ' + key, ...init?.headers } }); } catch { throw Object.assign(new Error('closed'), { closed: true }); }
     if (r.status === 401 || r.status === 403) throw Object.assign(new Error('key'), { key: true });
-    if (!r.ok) throw new Error('Obsidian answered ' + r.status);
+    if (!r.ok) throw Object.assign(new Error('Obsidian answered ' + r.status), { status: r.status });
     return r;
   }
   // one question for the whole vault: each note's path, time of change and links. No note text is asked for
@@ -268,7 +268,7 @@ void main(){vec3 c=texture(img,v).rgb*1.55+texture(b1,v).rgb*.75+texture(b2,v).r
     box.append(h('h3', {}, 'Connect Obsidian'),
       h('ol', { class: 'brain-steps' }, h('li', {}, 'In Obsidian, press ⌘ , and open ', h('b', {}, 'Local REST API'), ' at the bottom left.'), h('li', {}, 'Turn on ', h('b', {}, 'Enable non-encrypted (HTTP) server'), '. It only answers programs on this Mac.'), h('li', {}, 'Copy the ', h('b', {}, 'API key'), ' and paste it here.')),
       h('label', { for: 'brain-key' }, 'API key'), field, note,
-      h('p', { class: 'brain-small' }, 'The key stays in this browser. The card reads note titles and links, not what you wrote in them.'),
+      h('p', { class: 'brain-small' }, 'The key stays in this browser. The card reads note titles and links, not what you wrote in them. Searches from your hub are saved as new notes: the brain button in the search bar pauses that.'),
       h('div', { class: 'modal-actions' }, h('button', { type: 'button', class: 'pill', onclick: close }, 'Cancel'), go));
     box.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -290,6 +290,8 @@ void main(){vec3 c=texture(img,v).rgb*1.55+texture(b1,v).rgb*.75+texture(b2,v).r
     window.addEventListener('keydown', key, true);
     document.body.append(back); field.focus();
   }
+
+  window.Brain = { call, shape, nameOf, CHANGED };
 
   // ---------- the card ----------
   Widgets.brain = {
@@ -381,7 +383,7 @@ void main(){vec3 c=texture(img,v).rgb*1.55+texture(b1,v).rgb*.75+texture(b2,v).r
       document.addEventListener('visibilitychange', seen); window.addEventListener(CHANGED, run);
       ctx.menu((e) => {
         const s = e && e.target === canvas ? under(e) : null;
-        return [...(s && key ? [[`Open “${s.note.name}” in Obsidian`, () => openNote(s.note)], null] : []), ...(key ? [['Refresh', run], ['Use another key', () => connect(ctx)], ['Disconnect Obsidian', async () => { await Store.set('brainKey', ''); await Store.set('brain', null); window.dispatchEvent(new Event(CHANGED)); ctx.toast('Obsidian disconnected. Your notes are untouched.'); }, 'danger']] : [['Connect Obsidian', () => connect(ctx)]])];
+        return [...(s && key ? [[`Open “${s.note.name}” in Obsidian`, () => openNote(s.note)], null] : []), ...(key ? [['Refresh', run], ['Use another key', () => connect(ctx)], ['Disconnect Obsidian', async () => { await Store.set('brainKey', ''); await Store.set('brain', null); await window.Searches?.clear(); window.dispatchEvent(new Event(CHANGED)); ctx.toast('Obsidian disconnected. Your notes are untouched.'); }, 'danger']] : [['Connect Obsidian', () => connect(ctx)]])];
       });
       return { destroy() { alive = false; clearTimeout(timer); clearTimeout(sizing); ro.disconnect(); document.removeEventListener('visibilitychange', seen); window.removeEventListener(CHANGED, run); art?.destroy(); } };
     },
