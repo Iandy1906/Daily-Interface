@@ -1,0 +1,49 @@
+/* The prompt orb (orb.js) */
+.w[data-type="orb"] { --c: var(--c2); }
+.w-orb { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 12px 14px; text-align: center; color: var(--fg); }
+.orb-ball { --loud: 0; position: relative; flex: none; width: min(88cqw, 100cqh - 92px, 420px); aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .25s var(--ease); }
+.orb-ball:hover { transform: scale(1.025); } .orb-ball:active { transform: scale(.95); } .orb-ball:disabled { cursor: progress; }
+.orb-ball:focus-visible { outline: none; } .orb-ball:focus-visible .orb-glass { outline: 2px solid #fff; outline-offset: 4px; }
+/* glass: dark inside, a lit lower edge, a small window of light at the top */
+.orb-glass { position: absolute; inset: 7%; border-radius: 50%; overflow: hidden;
+  background: radial-gradient(circle at 50% 112%, color-mix(in srgb, var(--c3) 62%, transparent), transparent 52%), radial-gradient(circle at 50% 46%, rgba(4, 9, 28, .5), rgba(3, 7, 22, .92) 72%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c2) 55%, transparent), inset 0 -14px 34px color-mix(in srgb, var(--c1) 42%, transparent), inset 0 12px 26px rgba(255, 255, 255, .1), 0 0 calc(22px + var(--loud, 0) * 60px) color-mix(in srgb, var(--c2) 46%, transparent), 0 18px 34px rgba(0, 0, 0, .45); }
+.orb-glass::after { content: ''; position: absolute; left: 21%; top: 6%; width: 42%; height: 21%; border-radius: 50%; background: linear-gradient(rgba(255, 255, 255, .5), rgba(255, 255, 255, 0)); transform: rotate(-16deg); filter: blur(3px); pointer-events: none; }
+.orb-glass canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* rings that open with the voice */
+.orb-ring { position: absolute; inset: 7%; border-radius: 50%; border: 1.5px solid var(--c2); opacity: calc(var(--loud, 0) * 1.3); transform: scale(calc(1 + var(--loud, 0) * .17)); pointer-events: none; }
+.orb-ring.two { border-color: var(--c3); transform: scale(calc(1 + var(--loud, 0) * .34)); opacity: calc(var(--loud, 0) * .8); }
+.w-orb[data-state="listen"] .orb-glass { outline: 2px solid color-mix(in srgb, var(--c2) 80%, #fff); outline-offset: 3px; }
+.w-orb[data-state="think"] .orb-ring { opacity: .9; border-color: transparent; border-top-color: var(--c2); transform: none; inset: 2.500%; animation: spin 1.5s linear infinite; }
+.w-orb[data-state="think"] .orb-ring.two { inset: -1%; border-color: transparent; border-bottom-color: var(--c3); animation-direction: reverse; animation-duration: 2.4s; }
+.orb-say { margin: 0; min-height: 1.35em; font-size: clamp(13px, 5cqw, 17px); font-weight: 600; line-height: 1.35; text-wrap: balance; }
+.orb-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; }
+.orb-link { padding: 4px 2px; border: 0; background: none; color: var(--ink-2); font: 600 13px 'Manrope', sans-serif; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 3px; cursor: pointer; }
+.orb-link:hover { color: var(--fg); } .orb-link.strong { color: var(--c2); } .orb-link:focus-visible { outline: 2px solid var(--accent); border-radius: 6px; }
+@container (max-height: 250px) { .w-orb { padding: 8px 10px; gap: 2px; } .orb-ball { width: min(88cqw, 100cqh - 74px); } .orb-say { font-size: 12.5px; } .orb-link { font-size: 12px; padding: 2px; } }
+@container (min-aspect-ratio: 17/10) and (max-height: 330px) { .w-orb { display: grid; grid-template: 1fr auto auto 1fr / auto minmax(0, 1fr); column-gap: 18px; text-align: left; } .orb-ball { grid-row: 1 / -1; width: min(44cqw, 100cqh - 22px); } .orb-say { grid-area: 2 / 2; } .orb-foot { grid-area: 3 / 2; justify-content: flex-start; } }
+
+/* the window */
+.orb-box { width: min(680px, calc(100vw - 28px)) !important; max-width: none !important; max-height: calc(var(--ph-h, 100dvh) - 32px); display: flex; flex-direction: column; box-sizing: border-box; }
+.orb-box > * { flex: none; }
+.orb-box h3 { margin-bottom: 8px; }
+.orb-said { display: flex; align-items: baseline; gap: 10px; margin: 0 0 12px; font-size: 13.5px; color: rgba(244, 244, 245, .72); } .orb-said span { min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.orb-box .orb-link { color: #f4f4f5; }
+.orb-box .orb-prompt { flex: 0 1 auto; min-height: 90px; overflow-y: auto; padding: 16px 18px; border: 1px solid color-mix(in srgb, var(--c2, var(--accent)) 45%, transparent); border-radius: 16px; background: rgba(4, 9, 26, .6); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; line-height: 1.58; color: #f4f4f5; -webkit-user-select: text; user-select: text; cursor: text; }
+.orb-prompt:focus-visible { outline: 2px solid var(--accent); }
+.orb-tag { color: var(--c2, var(--accent)); font: 600 13px ui-monospace, Menlo, monospace; }
+.orb-blank { display: inline; padding: 1px 7px; border: 1px dashed #ffd166; border-radius: 7px; background: rgba(255, 209, 102, .14); color: #ffe2a0; font: inherit; text-align: left; cursor: pointer; }
+.orb-fill { padding: 2px 8px; border: 1px solid #ffd166; border-radius: 7px; background: rgba(255, 255, 255, .1); color: #fff; font: inherit; max-width: 100%; }
+.orb-note { margin: 10px 0 0; min-height: 1.4em; font-size: 13.5px; font-weight: 600; color: #f4f4f5; }
+.orb-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.orb-line, .orb-text { flex: 1; min-width: 0; box-sizing: border-box; padding: 11px 14px; border: 1px solid var(--line-2); border-radius: 13px; background: rgba(255, 255, 255, .07); color: #fff; font: 500 15px/1.5 'Manrope', sans-serif; resize: none; }
+.orb-row:has(.orb-text) { align-items: flex-end; } :is(.orb-line, .orb-text)::placeholder { color: rgba(244, 244, 245, .55); } :is(.orb-line, .orb-text):focus-visible { outline: 2px solid var(--accent); }
+.orb-mic { --loud: 0; flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid var(--line-2); border-radius: 50%; background: rgba(255, 255, 255, .07); color: #fff; cursor: pointer; } .orb-mic svg { width: 20px; height: 20px; }
+.orb-mic.on { background: var(--c2, var(--accent)); color: #06101f; box-shadow: 0 0 0 calc(3px + var(--loud) * 12px) color-mix(in srgb, var(--c2, var(--accent)) 35%, transparent); } .orb-mic:disabled { opacity: .4; }
+.orb-box.busy .orb-prompt { opacity: .45; } .orb-box.busy .orb-note::before { content: ''; display: inline-block; width: 11px; height: 11px; margin-right: 8px; vertical-align: -1px; border: 2px solid var(--accent); border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .w-orb .orb-ring, .orb-box.busy .orb-note::before { animation: none !important; } }
+/* on the phone */
+.ph-card[data-type="orb"] { flex: 1 0 380px; } .phone .orb-link { padding: 10px 6px; font-size: 15px; } .phone .orb-ball { width: min(84cqw, 100cqh - 120px); }
+.phone .modal-backdrop:has(> .orb-box) { padding-top: calc(env(safe-area-inset-top) + 12px); }
+.phone .orb-box { padding: 18px 18px 16px; max-height: calc(var(--ph-h, 100dvh) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px); }
+.phone .orb-box .orb-prompt { min-height: 60px; } .phone .orb-box .modal-actions .pill { padding: 12px 20px; }

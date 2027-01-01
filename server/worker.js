@@ -1,6 +1,7 @@
 // Runs on Cloudflare in front of the phone page: gives out phone.html at "/", and fetches stock prices,
 // because Yahoo Finance does not answer ordinary web pages directly.
 // It also keeps one scrambled package for syncing. The key never comes here, so nobody can read the package on Cloudflare.
+import { messages, textOf } from './prompt-writer.js';
 const YAHOO = 'https://query1.finance.yahoo.com';
 // only the two requests stocks.js makes, nothing else: this must not become an open door to other addresses
 const PATH = /^\/v8\/finance\/(chart\/(\^|%5E)?[A-Za-z0-9]([A-Za-z0-9.-]|=|%3D){0,11}|spark)$/;
@@ -31,8 +32,8 @@ async function prices(request, url, ctx) {
 // ---------- syncing ----------
 // The extension calls from its own address, so any origin may ask. What protects the data is the long secret in Authorization
 // (made from the code on the devices) and the scrambling; there are no cookies.
-const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, PUT, DELETE', 'Access-Control-Allow-Headers': 'Authorization, X-Version', 'Access-Control-Expose-Headers': 'X-Version', 'Access-Control-Max-Age': '86400' };
-const MAX = 1_000_000, ROOMS = 5, STALE = 90 * 864e5;
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, PUT, DELETE, POST', 'Access-Control-Allow-Headers': 'Authorization, X-Version, Content-Type', 'Access-Control-Expose-Headers': 'X-Version', 'Access-Control-Max-Age': '86400' };
+const PER_DAY = 300, MAX = 1_000_000, ROOMS = 5, STALE = 90 * 864e5;
 const answer = (status, version = null, body = null) => new Response(body, { status, headers: { ...CORS, 'Cache-Control': 'no-store', 'Content-Type': 'application/octet-stream', ...(version === null ? {} : { 'X-Version': String(version) }) } });
 
 async function sync(request, env) {
@@ -54,7 +55,14 @@ export class Sync {
     if (body && (body.byteLength > MAX || body.byteLength < 29)) return answer(413);
     const now = await this.store.get(room);
     if (request.method === 'GET') return !now ? answer(404) : now.v === version ? answer(204, now.v) : answer(200, now.v, now.body);
-    if (request.method === 'DELETE') { await this.store.delete(room); return answer(204); }
+    if (request.method === 'DELETE') { await this.store.delete(room); await this.store.delete('use:' + room); return answer(204); }
+    if (request.method === 'POST') { // from think() below: may this device use the AI? Counts its requests of the day
+      if (!now) return answer(404);
+      const day = new Date().toISOString().slice(0, 10), key = 'use:' + room, used = await this.store.get(key), n = used?.day === day ? used.n : 0;
+      if (n >= PER_DAY) return answer(429);
+      await this.store.put(key, { day, n: n + 1 });
+      return answer(204);
+    }
     if (request.method !== 'PUT') return answer(405);
     if (now ? now.v !== version : version) return answer(now ? 409 : 404, now?.v ?? null);
     if (!now) {
@@ -71,11 +79,52 @@ export class Sync {
   }
 }
 
+// ---------- the prompt orb: /hear turns a recording into text, /think turns the text into a prompt ----------
+// Workers AI on the free plan: 10,000 units a day, about 60 prompts; past that it answers with an error and never bills.
+// Only devices with a sync code may use it. Nothing that was said is stored or logged
+const MODELS = ['@cf/openai/gpt-oss-120b', '@cf/meta/llama-3.3-70b-instruct-fp8-fast']; // the second only if the first fails
+const say = (status, data) => new Response(JSON.stringify(data), { status, headers: { ...CORS, 'Cache-Control': 'no-store', 'Content-Type': 'application/json' } });
+const spent = (e) => /\b(4006|3036)\b|allocation|neurons/i.test(String(e?.message));
+
+async function think(request, env, hear) {
+  if (request.method === 'OPTIONS') return answer(204);
+  if (request.method !== 'POST') return say(405, { error: 'method' });
+  const auth = request.headers.get('Authorization');
+  if (!/^Bearer [0-9a-f]{64}$/.test(auth || '')) return say(401, { error: 'code' });
+  if (Number(request.headers.get('Content-Length')) > (hear ? 4_200_000 : 60_000)) return say(413, { error: 'long' });
+  const may = await env.SYNC.get(env.SYNC.idFromName('hub')).fetch(new Request(request.url, { method: 'POST', headers: { Authorization: auth } }));
+  if (may.status !== 204) return say(may.status, { error: may.status === 429 ? 'spent' : 'code' });
+  try {
+    if (hear) {
+      const audio = await request.text(); // a WAV file as base64
+      if (audio.length < 1000 || audio.length > 4_200_000) return say(400, { error: 'audio' });
+      const r = await env.AI.run('@cf/openai/whisper-large-v3-turbo', { audio, language: 'en', vad_filter: true, condition_on_previous_text: false, initial_prompt: 'Someone says in their own words what they want an AI assistant to do.' });
+      return say(200, { text: String(r?.text || '').trim() });
+    }
+    const body = await request.json().catch(() => null), cut = (v, n) => typeof v === 'string' ? v.trim().slice(0, n) : '';
+    const ask = { said: cut(body?.said, 8000), prompt: cut(body?.prompt, 16000), change: cut(body?.change, 4000) };
+    if (!ask.said) return say(400, { error: 'empty' });
+    let last;
+    for (const model of MODELS) {
+      try {
+        const text = textOf(await env.AI.run(model, { messages: messages(ask), max_tokens: 4096, temperature: 0.4 }));
+        if (text) return say(200, { prompt: text });
+        last = new Error('no text');
+      } catch (e) { last = e; if (spent(e)) break; }
+    }
+    throw last;
+  } catch (e) {
+    console.log('ai', hear ? 'hear' : 'think', e?.message);
+    return spent(e) ? say(429, { error: 'spent' }) : say(502, { error: 'ai' });
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname.startsWith('/prices/')) return prices(request, url, ctx);
     if (url.pathname === '/sync') return sync(request, env);
+    if (url.pathname === '/hear' || url.pathname === '/think') return think(request, env, url.pathname === '/hear');
     if (url.pathname === '/') {
       const page = await env.ASSETS.fetch(new Request(new URL('/phone.html', url), request));
       const out = new Response(page.body, page);

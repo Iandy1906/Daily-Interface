@@ -4,6 +4,12 @@
 Минор — заметный этап (новая большая возможность или пачка), патч — только починки, мажор — крупный перелом (несовместимые данные, полная переделка).
 Версия живёт в `plitka/manifest.json` (её видно в панели настроек) и `package.json`.
 
+## 1.4.0 — the prompt orb
+- New "Prompt orb" card, on the phone as its own "Prompt" screen: tap it, say what you need in plain words, tap again, and it gives back only a finished prompt for an AI, with its parameters (audience, tone, length, depth and so on). Typing works too.
+- Anything only you know is left as a highlighted blank to tap and fill in. "Change" adjusts the prompt by voice or typing. The last eight prompts are in the card's right-click menu.
+- The sparks inside ripple with the voice and fall into three orbits while the prompt is written.
+- Runs on Cloudflare's free AI allowance (Workers AI: Whisper for the voice, gpt-oss-120b for the prompt). Only devices with your sync code may use it, and nothing that was said is stored online.
+
 ## 1.3.0 — the computer and the phone in step
 - "Sync with my phone" in the corner of the hub makes a code; the phone page takes it under Settings. Tasks, habits, notes, links, the watchlist, the market strip's list and the Opening Bell stocks are then the same on both, within about ten seconds while a page is open.
 - Changes on both sides are put together item by item. If the same lines of a note changed on both, both versions stay. Without a signal everything still works and syncs later; the phone page itself opens without a signal too.
