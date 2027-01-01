@@ -51,3 +51,7 @@
 
 /* clearer small text on glass */
 .w.glass:not(.ink-dark) .w-body { --ink-2: rgba(var(--fg), .84); --ink-3: rgba(var(--fg), .68); }
+
+/* week forecast: the low goes under the high, so 100°+ days fit side by side */
+.w-weather.is-week:not(.is-hours) .wx-dt { text-align: center; line-height: 1.2; }
+.w-weather.is-week:not(.is-hours) .wx-dt span { display: block; margin-left: 0; }
