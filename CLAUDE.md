@@ -33,6 +33,18 @@ plitka/
   js/lang/<код>.js     словари остальных языков (es, de, fr, pt): «английский → язык» + шаблоны; грузится только выбранный (I18N.add)
   js/liquid.js         Liquid: «жидкое стекло» — карта преломления под размер блока, SVG-фильтр в backdrop-filter (Chrome)
   js/mesh.js           Mesh: живой фон на WebGL1 (create/random/cssPreview/lumAt), без библиотек
+  js/my-hub.js         owner's own additions (blue glass, Artifact and Web page cards, links in new tabs), css/my-hub.css
+  js/looks.js          palettes and the neon look (body.neon, colors --c1..--c4, each card's own --c), the time ring (.hud), edge light near the mouse,
+                       "Big with names" links (fitLinks); css/looks.css. settings.look holds the palette id; picker is pickLook/openLooks in app.js
+  js/pages.js          pages instead of scrolling, typing box behind + (todo, habits, watchlist, notes; Pages.attach); css/pages.css
+  js/stocks.js         stock cards (bell, bellweek, watchlist, market), Yahoo Finance via optional_host_permissions; css/stocks.css.
+                       Days are in the `bellDays` key; plitka/bell-days.json (git-ignored, written by a scheduled task) feeds it, hand edits win.
+                       SHUT / EARLY (market holidays) are filled in through 2028
+  phone.html           the hub on a phone: js/phone.js instead of app.js (no grid, no editor), css/phone.css. Reuses the same widgets, looks, pages and stocks.
+                       Works as an ordinary web page; everything is in one key `phone` { look, name, greetings, lang, widgets }, first filled from the hub's data (read only).
+                       Card heights grow with their lists (TALL). Hold = ctx.menu, swipe = next page. Test touch with pointerType 'touch'
+                       Online: wrangler.jsonc + server/worker.js (Cloudflare Workers, project `daily-interface`, deploys on every merge to main): "/" gives phone.html,
+                       /prices/* asks Yahoo (only the two addresses stocks.js uses). plitka/.assetsignore lists files that stay offline. phone.webmanifest and icons/phone-*.png are for the home screen
   js/app.js            IIFE: настройки, тема, сетка, редактор, модалки, панель, тосты, хоткеи
 tests/e2e.mjs          Playwright-смоук (npm test)
 tests/perf.mjs         замер скорости (npm run perf; --profile — топ функций): открытие с тяжёлой картинкой, долгие задачи, цена ползунка

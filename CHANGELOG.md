@@ -4,6 +4,23 @@
 Минор — заметный этап (новая большая возможность или пачка), патч — только починки, мажор — крупный перелом (несовместимые данные, полная переделка).
 Версия живёт в `plitka/manifest.json` (её видно в панели настроек) и `package.json`.
 
+## 1.2.0 — neon look and palettes
+- New look: dark glass with lit edges that brighten near the mouse, a color for each kind of card, wide glowing digits, and a large ring behind the cards that shows the real time (outer arc the day, middle the hour, inner the minute).
+- Colors button next to the pencil: Reactor, Aurora, Nebula, Blue fire, Redline, Stealth, and Soft glass (the look before this version). Each layout keeps its own. Your own picture stays as the background.
+- Links: "Big with names" style. Picks the biggest icons that fit the card, with the name beside or under each one.
+- Links share the card evenly: every row reaches both edges for any number of links, and adding or deleting one rearranges them.
+- Market strip: small tiles with a live chart each, up to 20 stocks, ETFs or indexes of your choice (+ adds, right click removes or reorders). Point at a chart for price, open, high, low and volume; click for the big chart. Starts with four indexes and SPY, QQQ, SMH, GLD.
+- No scrolling in cards you type in: Tasks, Habits and My watchlist hide the typing box until you press +, and a long list becomes pages (arrows or mouse wheel). Notes and the market strip have pages too. A short watchlist opens its chart in a window.
+- Stock charts glow, and their line is never red or green, since those mean down and up.
+- Phone screens (phone.html): Today, Stocks, Notes and Colors in one column, with the same cards as the hub. Hold a task, habit, link or stock for its menu, slide along a chart to read it. Right click the hub's background → Phone preview. It keeps its own copy of the data; syncing is not there yet.
+- The phone screens can go online with Cloudflare Workers (wrangler.jsonc): they open from a home screen icon, and a small helper (server/worker.js) fetches stock prices for them.
+
+## 1.1.0 — stock cards
+- Opening Bell: your morning stocks with live price, chart, volume and the high and low from before the bell. Point at the chart for details. The stock lights up for ten minutes when it crosses one of those levels.
+- Past Opening Bells (one week), My watchlist, and a market strip with the next bell. "+ Stocks" in the list of layouts makes a page with all four. The market strip can be any size or shape: it rearranges itself and keeps every number.
+- Opening Bell fills itself in from plitka/bell-days.json when another program on the computer writes that file (kept out of git).
+- New optional access: query1.finance.yahoo.com, asked for with a button in the card.
+
 ## 1.0.5
 - Погода при обновлении — спокойная «волна»: градусы, город и строка под ним по очереди мягко светлеют и гаснут (раньше быстро бегал блик); кружок вместо значка тоже медленнее.
 

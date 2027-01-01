@@ -60,6 +60,11 @@ const WIDGET_ART = (() => {
       `<path class="${d}" d="${d === 'up' ? `M82 ${33 + i * 16}l4-5 4 5z` : `M82 ${28 + i * 16}l4 5 4-5z`}"/>`).join('') +
       `<polyline class="spark" points="100,62 108,54 115,58 123,42 131,46 136,34"/>`),
 
+    bell: svg(`${card()}<path class="ln" d="M26 30h108M26 60h108" stroke-dasharray="4 4"/><polyline class="spark" points="26,54 40,44 52,50 66,36 80,42 96,26 112,34 134,22"/>${bar(26, 69, 24, 'mu')}${bar(54, 69, 50, 'ac')}${bar(108, 69, 26, 'mu')}`),
+    bellweek: svg(`${card()}${bar(26, 22, 24, 'ac', 8)}${bar(55, 22, 24, 'mu', 8)}${bar(84, 22, 24, 'mu', 8)}<polyline class="spark" points="26,70 44,58 60,64 78,48 96,54 114,42 134,46"/>`),
+    watchlist: svg(`${card()}` + [0, 1, 2].map((i) => bar(26, 25 + i * 18, 22, 'fg', 6) + `<polyline class="spark" points="60,${32 + i * 18} 70,${25 + i * 18} 80,${30 + i * 18} 92,${23 + i * 18}"/>` + bar(106, 25 + i * 18, 28, i === 1 ? 'mu' : 'ac', 6)).join('')),
+    market: svg(`${card(14, 32, 132, 32)}${bar(26, 45, 24, 'fg', 6)}<path class="up" d="M55 51l4-6 4 6z"/>${bar(74, 45, 24, 'fg', 6)}<path class="dn" d="M103 45l4 6 4-6z"/>${bar(120, 45, 16, 'ac', 6)}`),
+
     quote: svg(`<text class="ac t-quote" x="40" y="62">“</text>${bar(70, 38, 54, 'fg', 6)}${bar(70, 51, 38, 'mu', 5)}`),
 
     word: svg(`<text class="fg t-serif" x="38" y="60">Aa</text>${bar(94, 40, 32, 'fg', 6)}${bar(94, 52, 22, 'mu', 5)}`),

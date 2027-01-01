@@ -1,3 +1,5 @@
+// Safari and Firefox have no `chrome` on ordinary web pages; widgets ask for chrome.something?. and expect the object itself
+globalThis.chrome ??= {};
 // Хранилище: chrome.storage.local в расширении, localStorage — при открытии файла напрямую (для разработки)
 const Store = (() => {
   const hasChrome = typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local;

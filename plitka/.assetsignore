@@ -1,0 +1,5 @@
+# files that never go online (see wrangler.jsonc)
+bell-days.json
+_locales
+newtab.html
+manifest.json
