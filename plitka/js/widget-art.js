@@ -31,7 +31,7 @@ const WIDGET_ART = (() => {
 
     todo: svg(`${card()}${check(28, 24)}${bar(46, 27, 62, 'mu')}<rect class="mu" x="46" y="29" width="62" height="1" />${check(28, 42)}${bar(46, 45, 44, 'mu')}${box(28, 60)}${bar(46, 63, 72, 'fg')}`),
 
-    orb: svg(`<circle class="gl" cx="80" cy="48" r="36"/><ellipse class="ln" cx="80" cy="48" rx="30" ry="11" transform="rotate(-28 80 48)"/><ellipse class="ln" cx="80" cy="48" rx="30" ry="11" transform="rotate(32 80 48)"/><circle class="ac" cx="80" cy="48" r="5"/><circle class="fg" cx="54" cy="61" r="3"/><circle class="fg" cx="105" cy="64" r="3"/><circle class="fg" cx="100" cy="33" r="2.5"/>`),
+    orb: svg(`<circle class="gl" cx="80" cy="48" r="37"/><ellipse class="ac" cx="80" cy="48" rx="29" ry="13" transform="rotate(-25 80 48)" fill-opacity=".5"/><ellipse class="fg" cx="80" cy="48" rx="29" ry="13" transform="rotate(35 80 48)" fill-opacity=".28"/><ellipse class="ac" cx="80" cy="48" rx="29" ry="13" transform="rotate(95 80 48)" fill-opacity=".35"/><ellipse class="fg" cx="67" cy="25" rx="10" ry="4" transform="rotate(-24 67 25)" fill-opacity=".6"/>`),
     notes: svg(`${card()}${bar(28, 26, 92, 'fg')}${bar(28, 38, 104)}${bar(28, 50, 80)}${bar(28, 62, 54)}<rect class="ac" x="85" y="59" width="2" height="11" rx="1"/>`),
 
     habits: svg(`${card()}` + [0, 1, 2].map(r => bar(26, 28 + r * 16, 20, r ? 'mu' : 'fg', 5) +

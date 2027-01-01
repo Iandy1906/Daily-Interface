@@ -7,7 +7,7 @@
 ## 1.4.0 — the prompt orb
 - New "Prompt orb" card, on the phone as its own "Prompt" screen: tap it, say what you need in plain words, tap again, and it gives back only a finished prompt for an AI, with its parameters (audience, tone, length, depth and so on). Typing works too.
 - Anything only you know is left as a highlighted blank to tap and fill in. "Change" adjusts the prompt by voice or typing. The last eight prompts are in the card's right-click menu.
-- The sparks inside ripple with the voice and fall into three orbits while the prompt is written.
+- The orb itself was modeled in Blender: three bands of silk turning inside a glass ball. They swell and ripple with the voice, wind into a whirl while the prompt is written, and take the colors of the chosen palette.
 - Runs on Cloudflare's free AI allowance (Workers AI: Whisper for the voice, gpt-oss-120b for the prompt). Only devices with your sync code may use it, and nothing that was said is stored online.
 
 ## 1.3.0 — the computer and the phone in step

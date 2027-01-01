@@ -1,6 +1,6 @@
 // The prompt orb: press it, say what you need in plain words, and get back a prompt an AI understands well.
 // The recording becomes text at /hear, the text a prompt at /think (server/worker.js, needs the sync code: Sync.post).
-// The orb: scattered sparks are loose thoughts. They ripple with the voice, and fall into three neat orbits while the prompt is written.
+// The orb: three bands of light inside glass. They ripple with the voice and wind up tight while the prompt is written.
 (() => {
   const RATE = 16000, LONGEST = 90; // seconds of speech
   const MIC = '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg>';
@@ -70,60 +70,105 @@
   const think = async (ask) => (await post('/think', JSON.stringify(ask), 'application/json')).prompt;
 
   // ---------- the orb ----------
-  const still = matchMedia('(prefers-reduced-motion: reduce)');
-  function sparks(canvas, level) {
-    const N = 84, g = canvas.getContext('2d'), golden = Math.PI * (3 - Math.sqrt(5));
-    const dots = Array.from({ length: N }, (_, i) => {
-      const y = 1 - (i + .5) / N * 2, r = Math.sqrt(1 - y * y), a = i * golden, far = .35 + .6 * ((i * .7549) % 1), o = i % 3, t = Math.floor(i / 3) / (N / 3) * Math.PI * 2;
-      // loose place, place on one of three orbits, color, a beat of its own
-      const tilt = [[1, 0, 0, 0, .34, .94], [.5, .87, 0, -.81, .47, .34], [.5, -.87, 0, .81, .47, .34]][o], c = Math.cos(t), s = Math.sin(t);
-      return { a: [Math.cos(a) * r * far, y * far, Math.sin(a) * r * far], b: [(c * tilt[0] + s * tilt[3]) * .86, (c * tilt[1] + s * tilt[4]) * .86, (c * tilt[2] + s * tilt[5]) * .86], o, k: i * 1.7 };
-    });
-    let order = 0, loud = 0, turn = 0, last = 0, raf = 0, size = 0, ink = [], inkAt = 0, mode = 'idle', alive = true;
-    const GOAL = { idle: 0, listen: 0, think: 1, done: 1 }, SPIN = { idle: .12, listen: .3, think: 1.5, done: .22 };
+  // Modeled and rendered in Blender (scripts/orb-blender.py): three bands of silk turning inside a glass ball. img/orb-silk.webp holds the 64 moments
+  // of the turn, one band per color channel, so the bands take the colors of the chosen look. img/orb-glass.webp is the glass around them.
+  // The drawing below mixes neighboring moments, bends them like a lens, ripples with the voice and winds up while the prompt is written
+  const still = matchMedia('(prefers-reduced-motion: reduce)'), BIG = 1.36; // the canvas is this much larger than the ball, for the light around it
+  const VS = '#version 300 es\nin vec2 a;out vec2 v;void main(){v=a;gl_Position=vec4(a,0,1);}';
+  const FS = `#version 300 es
+precision highp float;in vec2 v;out vec4 o;uniform sampler2D silk,glass;uniform float f,time,loud,wind,done,px;uniform vec3 c1,c2,c3;
+const float R=.924;
+float band(vec2 p,int i,float lod){p=clamp(p,-.985,.985)*vec2(.5,-.5)+.5;float k=mod(f,64.),n=floor(k);vec2 a=vec2(mod(n,8.),floor(n/8.)),m=vec2(mod(n+1.,8.),floor(mod(n+1.,64.)/8.));
+  return mix(textureLod(silk,(a+p)/8.,lod)[i],textureLod(silk,(m+p)/8.,lod)[i],k-n);}
+vec2 turn(vec2 p,float a){float c=cos(a),s=sin(a);return vec2(p.x*c-p.y*s,p.x*s+p.y*c);}
+void main(){
+  vec2 q=v*${BIG}*R;float r=length(q)/R,ang=atan(q.y,q.x);
+  vec2 s=q*(.9+.13*r*r*r);                                                    // lens
+  s*=1.-loud*(.10+.075*sin(r*10.-time*9.+sin(ang*3.)*1.3));                   // voice: swells, with rings running outward
+  s=turn(s,wind*(1.-smoothstep(0.,1.,r))*2.4);                                // thinking: wound tighter toward the middle
+  vec2 p1=turn(s,loud*.22+time*.05),p2=turn(s,-loud*.26-time*.04)*(1.+wind*.12),p3=turn(s,loud*.12)*(1.-loud*.06);
+  float lod=max(0.,log2(448./px));
+  vec3 b=vec3(band(p1,0,lod),band(p2,1,lod),band(p3,2,lod)),g=vec3(band(p1,0,4.6),band(p2,1,4.6),band(p3,2,4.6));
+  b=b*b*(1.25+loud*1.3+wind*.7+done*.9);g=g*g*(.5+loud*1.6+wind*.9+done*1.5);
+  vec3 l=c1*b.r+c2*b.g+c3*b.b+(c1*g.r+c2*g.g+c3*g.b)*.9;
+  l+=vec3(1)*pow(max(0.,b.r+b.g+b.b-.9),1.5)*.22;                            // crossings burn toward white
+  l+=mix(c2,vec3(1),.5)*exp(-r*r*(26.-loud*12.))*(.05+loud*.6+wind*.5+done*.45); // the spark in the middle
+  float edge=1./(px*.5*R),in_=1.-smoothstep(1.-edge*1.5,1.,r);
+  vec3 w=texture(glass,q*vec2(.5,-.5)/1.05+.5).rgb;float y=dot(w,vec3(.3,.55,.15))*mix(.5,1.,smoothstep(-.75,-.1,q.y));y*=mix(1.,smoothstep(.26,.68,q.y)*1.35,1.-smoothstep(.2,.3,length(q-vec2(-.27,.467))));
+  vec3 tint=mix(c3,c2,smoothstep(-.7,.7,q.y*.7+q.x*.5));
+  vec3 shell=y*mix(mix(tint,c1,smoothstep(.2,-.9,q.y)*.6),vec3(1),smoothstep(.1,.85,y)*.75)*1.15;
+  float rim=pow(smoothstep(.8,1.,r),3.);shell+=tint*rim*(.3+loud*.6+.6*wind*pow(.5+.5*cos(ang-time*3.2),6.)+done*.4);
+  float m=dot(l,vec3(.3,.5,.2));l=max(vec3(0),mix(vec3(m),l,1.22));l=1.-exp(-l*1.35);l=pow(l,vec3(.62));
+  vec3 col=vec3(.008,.018,.05)*(1.2-r)+l*(1.-rim*.35);col=1.-(1.-clamp(col,0.,1.))*(1.-clamp(shell,0.,1.));
+  float far=max(0.,r-1.),halo=exp(-far*(9.-loud*4.))*(.3+loud*.45+wind*.2+done*.35)*(1.-smoothstep(.2,.35,far));
+  float al=mix(.93,1.,max(col.r,max(col.g,col.b)));
+  o=vec4(col*in_+mix(c1,tint,.6)*halo*(1.-in_),mix(halo*.55,al,in_));
+}`;
+  let files = null; // both pictures, fetched once for all cards; the big one in strips, so handing it to the graphics chip never holds up the page
+  const picture = async (n) => createImageBitmap(await (await fetch(`img/orb-${n}.webp`)).blob(), { colorSpaceConversion: 'none' });
+  const pictures = () => files ??= (async () => {
+    const [silk, glass] = await Promise.all([picture('silk'), picture('glass')]), strips = [], hi = silk.height / 16;
+    for (let i = 0; i < 16; i++) strips.push(await createImageBitmap(silk, 0, i * hi, silk.width, hi));
+    silk.close();
+    return [strips, [glass]];
+  })().catch((e) => { files = null; throw e; });
+  const rgb = (css) => { const m = /^#(..)(..)(..)$/.exec(css.trim()); return m ? m.slice(1).map(x => (parseInt(x, 16) / 255) ** 2) : [.3, .6, 1]; };
+
+  function glassOrb(canvas, level) {
+    const ball = canvas.closest('.orb-ball'), GOAL = { think: 1 }, SPEED = { idle: 6, listen: 11, think: 30, done: 8 };
+    let gl = null, ready = false, at = {}, mode = 'idle', alive = true, raf = 0, last = 0, loud = 0, wind = 0, done = 0, pace = 6, f = Math.random() * 64, time = 0, ink = null, inkAt = -1e9, size = 0;
+    const stop = () => { cancelAnimationFrame(raf); raf = 0; ready = false; ball.classList.remove('live'); }; // the still picture shows instead
+    canvas.addEventListener('webglcontextlost', stop);
+    async function start() {
+      const sets = await pictures(), turn = () => new Promise(r => setTimeout(r, 16));
+      if (!alive) return;
+      gl = canvas.getContext('webgl2', { premultipliedAlpha: true, antialias: false, powerPreference: 'low-power' });
+      if (!gl) return;
+      const prog = gl.createProgram();
+      for (const [type, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(prog, s); }
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { console.warn('[orb]', gl.getProgramInfoLog(prog) || gl.getAttachedShaders(prog).map(s => gl.getShaderInfoLog(s)).join('\n')); gl = null; return; }
+      gl.useProgram(prog);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      const a = gl.getAttribLocation(prog, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+      for (const n of ['silk', 'glass', 'f', 'time', 'loud', 'wind', 'done', 'px', 'c1', 'c2', 'c3']) at[n] = gl.getUniformLocation(prog, n);
+      for (const [i, strips] of sets.entries()) {
+        const { width: w, height: hi } = strips[0], all = hi * strips.length, tex = gl.createTexture();
+        gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(w, all))) + 1, gl.RGBA8, w, all);
+        for (const [k, img] of strips.entries()) { gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, k * hi, gl.RGBA, gl.UNSIGNED_BYTE, img); await turn(); if (!alive) return; }
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE);
+      }
+      gl.uniform1i(at.silk, 0); gl.uniform1i(at.glass, 1);
+      ready = true; next();
+    }
     function draw(now) {
       raf = 0;
-      if (!alive) return;
-      const gap = now - last;
-      if (gap < (mode === 'idle' || mode === 'done' ? 48 : 24) && !still.matches) return next();
+      if (!alive || !ready) return;
+      const gap = now - last, calm = mode === 'idle' && loud < .01 && wind < .01;
+      if (gap < (calm ? 30 : 14)) return next();
       last = now;
-      const dt = Math.min(.1, gap / 1000), px = canvas.clientWidth, dpr = Math.min(2, devicePixelRatio || 1);
-      if (!px) return next();
-      if (size !== px * dpr) canvas.width = canvas.height = size = px * dpr;
-      if (now - inkAt > 1500 || !ink.length) { inkAt = now; const s = getComputedStyle(canvas); ink = [1, 2, 3].map(i => s.getPropertyValue(`--c${i}`).trim() || '#8fc1ff'); }
-      order = still.matches ? GOAL[mode] : order + (GOAL[mode] - order) * Math.min(1, dt * 2.6);
-      loud += ((mode === 'listen' ? level() : 0) - loud) * Math.min(1, dt * 12);
-      if (!still.matches) turn += dt * SPIN[mode];
-      const R = size * .4, mid = size / 2, cy = Math.cos(turn), sy = Math.sin(turn), ease = order * order * (3 - 2 * order), t = now / 1000;
-      g.clearRect(0, 0, size, size);
-      const at = dots.map((d) => {
-        const w = still.matches ? 0 : (1 - ease) * .05, out = 1 + loud * (.28 + .3 * Math.sin(d.k + t * 9)) * (1 - ease);
-        const [x, y, z] = d.a.map((v, i) => (v + (d.b[i] - v) * ease) * out + Math.sin(t * (.6 + i * .13) + d.k) * w);
-        const X = x * cy + z * sy, Z = z * cy - x * sy, near = 1 / (1.9 - Z * .6) * 1.9;
-        return { x: mid + X * R * near, y: mid + y * R * near, z: Z, d };
-      });
-      // threads: between neighbors while loose, along the orbit once in order
-      g.lineWidth = Math.max(1, size / 420);
-      const reach = R * (.36 + loud * .16);
-      for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) {
-        const a = at[i], b = at[j], q = Math.hypot(a.x - b.x, a.y - b.y), mate = a.d.o === b.d.o && (j - i === 3 || j - i > N - 4);
-        const v = (q < reach ? (1 - q / reach) * .5 * (1 - ease) : 0) + (mate ? .6 * ease : 0);
-        if (v < .03) continue;
-        g.globalAlpha = v * (.55 + .45 * (a.z + 1) / 2); g.strokeStyle = ink[a.d.o]; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
-      }
-      for (const p of at) {
-        const f = (p.z + 1) / 2, r = size * (.0055 + .0075 * f) * (1 + loud * .9);
-        g.fillStyle = ink[p.d.o]; g.globalAlpha = .16 + .2 * f; g.beginPath(); g.arc(p.x, p.y, r * 2.6, 0, 7); g.fill();
-        g.globalAlpha = .45 + .55 * f; g.fillStyle = f > .6 ? '#fff' : ink[p.d.o]; g.beginPath(); g.arc(p.x, p.y, r, 0, 7); g.fill();
-      }
-      g.globalAlpha = 1;
-      canvas.closest('.orb-ball').style.setProperty('--loud', loud.toFixed(3));
+      const dt = Math.min(.1, gap / 1000), w = Math.round(canvas.clientWidth * Math.min(2, devicePixelRatio || 1));
+      if (!w) return next();
+      if (size !== w) { canvas.width = canvas.height = size = w; gl.viewport(0, 0, w, w); }
+      if (now - inkAt > 1500) { inkAt = now; const s = getComputedStyle(canvas); ink = [1, 2, 3].map(i => rgb(s.getPropertyValue(`--c${i}`))); }
+      const hear = mode === 'listen' ? level() : 0;
+      loud += (hear - loud) * Math.min(1, dt * (hear > loud ? 16 : 6)); wind += ((GOAL[mode] || 0) - wind) * Math.min(1, dt * 1.8);
+      done += ((mode === 'done' ? 1 : 0) - done) * Math.min(1, dt * 3); pace += (SPEED[mode] + loud * 16 - pace) * Math.min(1, dt * 3);
+      if (!still.matches) { f = (f + dt * pace) % 64; time += dt; }
+      gl.uniform1f(at.f, f); gl.uniform1f(at.time, time); gl.uniform1f(at.loud, loud); gl.uniform1f(at.wind, still.matches ? 0 : wind); gl.uniform1f(at.done, done); gl.uniform1f(at.px, w / BIG);
+      ink.forEach((c, i) => gl.uniform3fv(at['c' + (i + 1)], c));
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      ball.classList.add('live'); ball.style.setProperty('--loud', loud.toFixed(3));
       next();
     }
-    const next = () => { if (alive && !raf && !(still.matches && last && mode !== 'listen')) raf = requestAnimationFrame(draw); };
-    next();
+    // with reduced motion it only moves while listening
+    const next = () => { if (alive && ready && !raf && !(still.matches && last && mode !== 'listen' && loud < .01)) raf = requestAnimationFrame(draw); };
+    const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 200)); // the rest of the new tab comes first
+    idle(() => { if (alive) start().catch((e) => console.warn('[orb]', e)); }, { timeout: 1500 });
     const ro = new ResizeObserver(() => { if (still.matches) { last = 0; next(); } }); ro.observe(canvas);
-    return { set(m) { mode = m; if (still.matches) last = 0; next(); }, destroy() { alive = false; cancelAnimationFrame(raf); ro.disconnect(); } };
+    return { set(m) { mode = m; if (still.matches) last = 0; next(); }, destroy() { alive = false; cancelAnimationFrame(raf); ro.disconnect(); gl?.getExtension('WEBGL_lose_context')?.loseContext(); } };
   }
 
   // ---------- the window with the prompt ----------
@@ -215,10 +260,10 @@
       data.past = (Array.isArray(data.past) ? data.past : []).filter(x => typeof x?.said === 'string' && typeof x.prompt === 'string').slice(0, 8);
       let rec = null, state = 'idle', alive = true, tick = 0, kept = null;
       const say = h('p', { class: 'orb-say', role: 'status' }), canvas = h('canvas', { 'aria-hidden': 'true' }), foot = h('div', { class: 'orb-foot' });
-      const ball = h('button', { type: 'button', class: 'orb-ball' }, h('span', { class: 'orb-ring' }), h('span', { class: 'orb-ring two' }), h('span', { class: 'orb-glass' }, canvas));
+      const ball = h('button', { type: 'button', class: 'orb-ball' }, canvas);
       const root = h('div', { class: 'w-orb', translate: 'no' }, ball, say, foot);
       body.append(root);
-      const art = sparks(canvas, () => rec?.level() || 0);
+      const art = glassOrb(canvas, () => rec?.level() || 0);
       // a changed prompt takes the place of the one before it; a new one goes on top
       const keep = (item, fresh) => { if (fresh || !kept) data.past.unshift(item); else data.past[Math.max(0, data.past.indexOf(kept))] = item; kept = item; data.past.length = Math.min(8, data.past.length); ctx.save(); if (alive) links(); };
       const show = (item) => { kept = item; open({ ...item }, keep); };
