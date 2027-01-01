@@ -4,11 +4,13 @@
 Минор — заметный этап (новая большая возможность или пачка), патч — только починки, мажор — крупный перелом (несовместимые данные, полная переделка).
 Версия живёт в `plitka/manifest.json` (её видно в панели настроек) и `package.json`.
 
-## 1.3.0 — tasks and habits on both the computer and the phone
-- Right click the hub's background → Sync with my phone: it makes a code, the phone page takes it under Settings. Tasks and habits are then the same on both, within about ten seconds while a page is open.
-- Changes on both sides are put together item by item. Without a signal everything still works and syncs later; the phone page itself opens without a signal too.
+## 1.3.0 — the computer and the phone in step
+- "Sync with my phone" in the corner of the hub makes a code; the phone page takes it under Settings. Tasks, habits, notes, links, the watchlist, the market strip's list and the Opening Bell stocks are then the same on both, within about ten seconds while a page is open.
+- Changes on both sides are put together item by item. If the same lines of a note changed on both, both versions stay. Without a signal everything still works and syncs later; the phone page itself opens without a signal too.
+- On the Mac the first card of each kind takes part. Right click another one to add it, or to stop one.
 - Lists are scrambled on the device (AES-GCM, key made from the code). The online store (a Durable Object in server/worker.js) only holds the scrambled package. Stop syncing erases it.
-- Notes, links, stock lists, colors and layout are still separate on each device.
+- Phone: a Settings button in the top corner of Today as well as in the bar at the bottom.
+- Colors, layout, the weather city and your own link icons are still separate on each device.
 
 ## 1.2.0 — neon look and palettes
 - New look: dark glass with lit edges that brighten near the mouse, a color for each kind of card, wide glowing digits, and a large ring behind the cards that shows the real time (outer arc the day, middle the hour, inner the minute).

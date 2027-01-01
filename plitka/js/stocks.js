@@ -256,6 +256,7 @@ const Stocks = (() => {
       await Store.set('bellDays', Object.fromEntries(Object.entries(all).filter(([d]) => d >= old)));
       window.dispatchEvent(new Event(CHANGED));
     },
+    async put(all) { await Store.set('bellDays', Days.clean(all)); window.dispatchEvent(new Event(CHANGED)); }, // from sync.js
     // bell-days.json, next to newtab.html: picks another program on this computer leaves for the hub (never in git).
     // Same shape as `bellDays`. A day that was typed or changed by hand is left alone
     sync() {

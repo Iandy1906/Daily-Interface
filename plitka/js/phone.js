@@ -145,17 +145,18 @@
     const box = h('div', { class: 'ph-panel ph-tips ph-sync', translate: 'no' }), note = h('p', { class: 'sync-note', role: 'status' });
     const paint = () => {
       // the preview inside the extension shares the hub's own connection: it is turned on and off there
-      if (Store.hasChrome) return box.replaceChildren(h('b', {}, 'Sync'), h('p', {}, Sync.on ? 'This preview follows your hub’s tasks and habits.' : 'This is a preview. To connect your real phone, right click the background of your hub and choose “Sync with my phone”.'));
+      if (Store.hasChrome) return box.replaceChildren(h('b', {}, 'Sync'), h('p', {}, Sync.on ? 'This preview follows your hub.' : 'This is a preview. To connect your real phone, press “Sync with my phone” in the corner of your hub.'));
       if (Sync.on) {
         note.textContent = Sync.when();
         let sure = false;
         const end = h('button', { type: 'button', class: 'pill', onclick: async () => { if (!sure) { sure = true; end.textContent = 'Disconnect? Your lists stay here'; return; } await Sync.stop(false); } }, 'Disconnect this phone');
-        return box.replaceChildren(h('b', {}, 'Synced with my Mac'), h('p', {}, 'Tasks and habits are the same on both. Notes, links and stocks are still separate.'), note, end);
+        return box.replaceChildren(h('b', {}, 'Synced with my Mac'), h('p', {}, 'Tasks, habits, notes, links and stocks are the same on both. Colors stay separate.'), note, end);
       }
       const input = h('input', { type: 'text', class: 'sync-input', placeholder: 'XXXX-XXXX-XXXX-XXXX-XXXX', 'aria-label': 'Code from your Mac', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', enterkeyhint: 'done' });
       const go = h('button', { type: 'submit', class: 'pill pill-accent' }, 'Connect');
       note.textContent = Sync.gone ? 'Syncing was turned off on your Mac. Your lists are still here.' : '';
-      box.replaceChildren(h('b', {}, 'Sync with my Mac'), h('p', {}, 'On your Mac, right click the background of your hub, choose “Sync with my phone”, and type the code here.'),
+      box.replaceChildren(h('b', {}, 'Sync with my Mac'), h('p', {}, 'On your Mac, press “Sync with my phone” in the bottom right corner of your hub. It asks for this address:'),
+        h('p', { class: 'sync-host' }, location.host), h('p', {}, 'Then it shows a code. Type the code here:'),
         h('form', { onsubmit: async (e) => {
           e.preventDefault(); go.disabled = true; note.textContent = 'Connecting…';
           const err = await Sync.join(input.value);
@@ -193,6 +194,7 @@
         } }, 'Copy from my hub again'))] : []),
     ];
   }
+  const openSettings = () => tabs.querySelector('[data-tab=colors]').click();
   function show(id) {
     leave();
     now = id;
@@ -207,6 +209,8 @@
       live.set(item.type, { item, el, body, inst: null, menu: null });
       return el;
     }));
+    if (id === 'today') screen.children[0].append(h('button', { type: 'button', class: 'ph-gear', 'aria-label': 'Settings', html: svg(SCREENS.colors[2]), onclick: openSettings }));
+    if (id === 'today' && !Sync.on && !Store.hasChrome) screen.children[0].after(h('button', { type: 'button', class: 'ph-connect', translate: 'no', onclick: openSettings }, 'Sync with my Mac'));
     items.forEach(render); // on the page first: the cards measure themselves
   }
   tabs.append(...Object.entries(SCREENS).map(([id, [name, , d]]) => h('button', { type: 'button', 'data-tab': id, onclick: () => { if (now === id) screen.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' }); else { history.replaceState(null, '', '#' + id); show(id); } } }, h('span', { html: svg(d) }), name)));
@@ -268,17 +272,15 @@
   });
 
   Sync.start({
-    auto: true, // both lists here always take part
-    lists: () => state.widgets.map(it => ({
-      type: it.type, data: it.data, draw: () => render(it),
-      typing: () => [...(live.get(it.type)?.body.querySelectorAll('input[type=text]') || [])].some(x => x === document.activeElement || (x.classList.contains('pg-input') && x.value.trim())),
-    })),
+    auto: true, // every list here takes part
+    lists: () => state.widgets.map(it => ({ type: it.type, data: it.data, body: live.get(it.type)?.body, draw: () => render(it) })),
     save,
   });
   if (/^https?:$/.test(location.protocol)) {
     navigator.serviceWorker?.register('sw.js').catch(() => {}); // opens without a signal
     navigator.storage?.persist?.(); // please do not clear the lists when space runs low
   }
+  window.addEventListener('torii:sync', () => { if (Sync.on) screen.querySelector('.ph-connect')?.remove(); });
   paintLook();
   show(SCREENS[location.hash.slice(1)] ? location.hash.slice(1) : 'today');
 })();

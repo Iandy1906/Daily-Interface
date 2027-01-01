@@ -1,22 +1,35 @@
-// Syncing tasks and habits between the hub and the phone, through server/worker.js (/sync).
+// Syncing tasks, habits, notes, links, stock lists and the Opening Bell stocks between the hub and the phone, through server/worker.js (/sync).
 // The Mac makes a secret code once; the phone types it in. From the code each device makes a room name and a key (HKDF);
 // everything is scrambled here with AES-GCM, so the server only ever holds a package it cannot open.
 //
 // How changes are put together: every synced card keeps in data.sync.base what it looked like after the last sync. What differs
 // from it now was changed here; that goes on top of the newest package, and the result comes back to the card. The base is saved
 // inside the card, so an old tab that saves late can never look like "the owner deleted everything".
-// The package: { key: [value, time] }. t/<id> and h/<id> — a task or habit is there (null: deleted), then /text, /done, /name, /d/<day>; t/order, h/order.
+// The package: { key: [value, time] }. <letter>/<id> — an item is there (null: deleted), then its fields, like /text, /done, /d/<day>; <letter>/order.
+// n/text — the note; b/<day> — the Opening Bell stocks of a day.
 const Sync = (() => {
   const LETTERS = '0123456789ABCDEFGHJKMNPQRSTVWXYZ', SIZE = 20; // 100 bits; no O, I, L or U, so it is easy to copy by hand
   const EVERY = 10000, KEEP = 90 * 864e5;
+  // ids(list) → [[id, item]]. Links, stocks and days have no id of their own: what they are is the id (natural)
+  const safe = encodeURIComponent, plain = (id) => decodeURIComponent(id.split('|')[0]); // no / or , in an id
+  const byId = (list) => list.map(o => [String(o.id), o]);
   const KINDS = {
-    todo: { p: 't', list: 'items', name: 'text', read: (o, f, k) => { f[k + '/done'] = !!o.done; }, write: (o, f, k) => { o.done = f[k + '/done'] === true; } },
+    todo: { p: 't', list: 'items', name: 'text', ids: byId, make: (id) => ({ id }), read: (o, f, k) => { f[k + '/done'] = !!o.done; }, write: (o, f, k) => { o.done = f[k + '/done'] === true; } },
     habits: {
-      p: 'h', list: 'habits', name: 'name',
+      p: 'h', list: 'habits', name: 'name', ids: byId, make: (id) => ({ id }),
       read: (o, f, k) => { for (const d in o.days || {}) if (o.days[d]) f[`${k}/d/${d}`] = true; },
       write: (o, f, k) => { const at = k + '/d/'; o.days = Object.fromEntries(Object.keys(f).filter(x => f[x] && x.startsWith(at)).map(x => [x.slice(at.length), true])); },
     },
+    links: {
+      p: 'l', list: 'links', name: 'title', natural: true, make: (id) => ({ title: '', url: plain(id) }),
+      ids: (list) => { const n = {}; return list.map((o) => { const id = safe(o.url); n[id] = (n[id] || 0) + 1; return [n[id] > 1 ? `${id}|${n[id]}` : id, o]; }); }, // the same address twice
+    },
+    watchlist: { p: 'w', list: 'items', name: 'n', natural: true, ids: (list) => list.map(o => [safe(o.t), o]), make: (id) => ({ t: plain(id), n: '' }) },
+    market: { p: 'm', list: 'items', natural: true, ids: (list) => list.map(t => [safe(t), t]), make: plain },
+    notes: { p: 'n', note: true },
+    bell: { p: 'b', days: true, natural: true }, // not a card: the Opening Bell stocks of each day, { days: { '2027-01-04': [...] } }
   };
+  const CARDS = Object.keys(KINDS).filter(t => t !== 'bell');
 
   // ---------- code and scrambling ----------
   const tidy = (s) => String(s).toUpperCase().replace(/O/g, '0').replace(/[IL]/g, '1').replace(/[^0-9A-Z]/g, '');
@@ -42,9 +55,12 @@ const Sync = (() => {
 
   // ---------- a card as flat keys, and back ----------
   function flat(type, data) {
-    const K = KINDS[type], f = {}, list = Array.isArray(data[K.list]) ? data[K.list] : [];
-    for (const o of list) { const k = `${K.p}/${o.id}`; f[k] = 1; f[`${k}/${K.name}`] = String(o[K.name] ?? ''); K.read(o, f, k); }
-    f[K.p + '/order'] = list.map(o => o.id).join();
+    const K = KINDS[type], f = {};
+    if (K.note) return { 'n/text': String(data.text || '').replace(/\r\n?/g, '\n') };
+    if (K.days) { for (const d in data.days) f['b/' + d] = JSON.stringify(data.days[d]); return f; }
+    const list = K.ids(Array.isArray(data[K.list]) ? data[K.list] : []);
+    for (const [id, o] of list) { const k = `${K.p}/${id}`; f[k] = 1; if (K.name) f[`${k}/${K.name}`] = String(o[K.name] ?? ''); K.read?.(o, f, k); }
+    f[K.p + '/order'] = list.map(([id]) => id).join();
     return f;
   }
   const split = (s) => s ? s.split(',') : [];
@@ -53,23 +69,43 @@ const Sync = (() => {
   const live = (rec, p) => Object.keys(rec).filter(k => k.startsWith(p + '/') && isItem(k) && rec[k][0] !== null).map(k => k.slice(2));
   // what the package says this card should look like
   function view(type, rec) {
-    const { p, name } = KINDS[type], ids = live(rec, p), order = split(rec[p + '/order']?.[0]).filter(id => ids.includes(id)), f = {};
+    const { p, name, note, days } = KINDS[type];
+    if (note) return { 'n/text': rec['n/text']?.[0] ?? '' };
+    const ids = live(rec, p), order = split(rec[p + '/order']?.[0]).filter(id => ids.includes(id)), f = {};
     for (const id of ids) if (!order.includes(id)) order.push(id);
     const set = new Set(ids);
     for (const k in rec) { const id = k.split('/')[1]; if (k.startsWith(p + '/') && set.has(id) && rec[k][0] !== null) f[k] = rec[k][0]; }
-    for (const id of ids) f[`${p}/${id}/${name}`] ??= '';
+    if (days) return f;
+    if (name) for (const id of ids) f[`${p}/${id}/${name}`] ??= '';
     if (type === 'todo') for (const id of ids) f[`${p}/${id}/done`] ??= false;
     f[p + '/order'] = order.join();
     return f;
   }
   // objects of tasks that stay are kept: open menus and "Undo" still point at them
   function write(type, data, f) {
-    const K = KINDS[type], old = new Map((data[K.list] || []).map(o => [o.id, o]));
-    data[K.list] = split(f[K.p + '/order']).map((id) => { const o = old.get(id) || { id }, k = `${K.p}/${id}`; o[K.name] = f[`${k}/${K.name}`]; K.write(o, f, k); return o; });
+    const K = KINDS[type];
+    if (K.note) { data.text = f['n/text']; return; }
+    if (K.days) { data.days = Object.fromEntries(Object.keys(f).sort().map(k => [k.slice(2), JSON.parse(f[k])])); return; }
+    const old = new Map(K.ids(data[K.list] || []));
+    data[K.list] = split(f[K.p + '/order']).map((id) => { const o = old.get(id) ?? K.make(id), k = `${K.p}/${id}`; if (K.name) o[K.name] = f[`${k}/${K.name}`]; K.write?.(o, f, k); return o; });
+  }
+  // a note changed on both sides: lines changed in different places are both taken; the same place keeps both versions, one after the other
+  function blend(base, mine, theirs) {
+    if (mine === theirs || theirs === base) return mine;
+    if (mine === base) return theirs;
+    const B = base.split('\n'), M = mine.split('\n'), T = theirs.split('\n');
+    const span = (X) => { let a = 0, z = 0; while (a < B.length && a < X.length && B[a] === X[a]) a++; while (z < B.length - a && z < X.length - a && B[B.length - 1 - z] === X[X.length - 1 - z]) z++; return [a, B.length - z]; };
+    const [a, b] = span(M), [c, d] = span(T), part = (X, from, to) => X.slice(from, X.length - (B.length - to));
+    if (b < c || (b === c && a < b && c < d)) return [...B.slice(0, a), ...part(M, a, b), ...B.slice(b, c), ...part(T, c, d), ...B.slice(d)].join('\n');
+    if (d < a || (d === a && a < b && c < d)) return [...B.slice(0, c), ...part(T, c, d), ...B.slice(d, a), ...part(M, a, b), ...B.slice(b)].join('\n');
+    const x = Math.min(a, c), y = Math.max(b, d), m = part(M, x, y), t = part(T, x, y), has = (long, short) => long.join('\n').includes(short.join('\n'));
+    return [...B.slice(0, x), ...(has(m, t) ? m : has(t, m) ? t : [...t, ...m]), ...B.slice(y)].join('\n');
   }
   // the first time a card joins: a task or habit both devices have under the same name becomes one
   function adopt(type, data, rec) {
-    const K = KINDS[type], norm = (s) => String(s ?? '').trim().toLowerCase(), here = new Set((data[K.list] || []).map(o => o.id));
+    const K = KINDS[type];
+    if (K.natural || K.note) return;
+    const norm = (s) => String(s ?? '').trim().toLowerCase(), here = new Set((data[K.list] || []).map(o => o.id));
     const free = live(rec, K.p).filter(id => !here.has(id));
     for (const o of data[K.list] || []) {
       if (rec[`${K.p}/${o.id}`]) continue;
@@ -79,14 +115,20 @@ const Sync = (() => {
   }
   // puts the changes made here on top of rec; true if there were any
   function merge(type, rec, now, base) {
-    const { p } = KINDS[type], t = Date.now(), ok = p + '/order';
+    const { p, natural, note } = KINDS[type], t = Date.now(), ok = p + '/order';
     let changed = false;
     const set = (k, v) => { if (rec[k] && rec[k][0] === v) return; rec[k] = [v, t]; changed = true; };
-    for (const k in now) if (k !== ok && (base ? now[k] !== base[k] : !(k in rec))) set(k, now[k]);
+    if (note) {
+      const k = 'n/text', there = rec[k]?.[0] ?? '', mine = now[k];
+      if (base) set(k, blend(base[k], mine, there)); else if (mine.trim() && !there.includes(mine)) set(k, there.trim() ? `${there}\n\n${mine}` : mine);
+      return changed;
+    }
+    for (const k in now) if (k !== ok && (base ? now[k] !== base[k] : !(k in rec) || (natural && rec[k][0] === null))) set(k, now[k]);
     for (const k in base || {}) {
       if (k in now || k === ok) continue;
       if (isItem(k)) { set(k, null); for (const x in rec) if (x.startsWith(k + '/')) delete rec[x]; } else if (`${p}/${k.split('/')[1]}` in now) set(k, null);
     }
+    if (!(ok in now)) return changed;
     const mine = split(now[ok]), was = base ? split(base[ok]).filter(id => mine.includes(id)).join() : split(rec[ok]?.[0]).join();
     if (base ? was !== now[ok] : !was && mine.length) set(ok, [...mine, ...live(rec, p).filter(id => !mine.includes(id))].join());
     return changed;
@@ -99,15 +141,37 @@ const Sync = (() => {
   }
 
   // ---------- one round ----------
-  // host: { auto, lists() → [{ type, data, draw(), typing() }], save() }
+  // host: { auto, lists() → [{ type, data, body (null when not on screen), draw() }], save() }
   let host = null, cfg = null, keys = null, doc = null, busy = null, again = false, wait = 0, gen = 0, timer = 0;
   const status = { at: 0, error: '' };
   const tell = () => window.dispatchEvent(new Event('torii:sync'));
-  const marked = () => host.lists().filter((l) => {
-    if (!KINDS[l.type]) return false;
-    if (host.auto && !l.data.sync) l.data.sync = {};
-    return !!l.data.sync;
-  });
+  // On the phone every card takes part. On the Mac the first card of each kind joins by itself, once (cfg.seen); others with a right click
+  const marked = () => host.lists().filter(l => CARDS.includes(l.type) && l.data.sync);
+  async function enlist() {
+    const all = host.lists().filter(l => CARDS.includes(l.type)), seen = { ...cfg.seen };
+    for (const l of all) if (host.auto || (!seen[l.type] && !all.some(x => x.type === l.type && x.data.sync))) { l.data.sync ??= {}; seen[l.type] = 1; }
+    for (const l of all) if (l.data.sync) seen[l.type] = 1;
+    if (Object.keys(seen).length !== Object.keys(cfg.seen || {}).length) { cfg.seen = seen; await Store.set('sync', cfg); }
+  }
+  let lastKey = 0;
+  document.addEventListener('input', () => { lastKey = Date.now(); }, true);
+  const noteOf = (l) => l.body?.querySelector('textarea');
+  // do not change a card under the owner's fingers; it waits for the next round
+  function typing(l) {
+    const at = document.activeElement;
+    if (l.type === 'notes') { const ta = noteOf(l); return !!ta && (ta.value !== flat('notes', l.data)['n/text'] || (ta === at && Date.now() - lastKey < 4000)); }
+    if (document.querySelector('.modal-backdrop.open:not(.sync-back), .inspector')) return true; // a form may hold the old list
+    return !!l.body && [...l.body.querySelectorAll('input[type=text]')].some(x => x === at || (x.classList.contains('pg-input') && x.value.trim()));
+  }
+  function draw(l) {
+    const ta = l.type === 'notes' && noteOf(l);
+    if (!ta) return l.draw();
+    const at = ta.selectionStart, top = ta.scrollTop; // the note stays open: a redraw would put the old text back
+    ta.value = l.data.text;
+    if (ta === document.activeElement) ta.setSelectionRange(at, at);
+    ta.scrollTop = top;
+    ta.dispatchEvent(new Event('scroll'));
+  }
   const baseOf = (l) => l.data.sync.room === keys.room.slice(0, 12) ? l.data.sync.base : null; // another code: start from nothing
 
   async function round() {
@@ -123,10 +187,14 @@ const Sync = (() => {
       else if (r.status !== 204 || !doc) throw new Error('status ' + r.status);
       if (mine !== gen) return;
 
-      const lists = marked(), rec = structuredClone(doc.rec);
+      await enlist();
+      if (Store.hasChrome) await Stocks.Days.sync(); // the morning's stocks, even when their card is on another layout
+      const days = { type: 'bell', data: { days: await Stocks.Days.get(), sync: await Store.get('bellSync', {}) } };
+      const lists = [...marked(), days], rec = structuredClone(doc.rec);
       let changed = !!cfg.fresh;
       const sent = lists.map((l) => {
-        const base = baseOf(l);
+        let base = baseOf(l);
+        if (!base && CARDS.includes(l.type) && Object.keys(rec).some(k => k.startsWith(KINDS[l.type].p + '/')) && same(flat(l.type, l.data), flat(l.type, Widgets[l.type].defaults))) base = flat(l.type, l.data); // never touched: the samples are not the owner's
         if (!base) adopt(l.type, l.data, rec);
         const now = flat(l.type, l.data);
         if (merge(l.type, rec, now, base)) changed = true;
@@ -143,17 +211,23 @@ const Sync = (() => {
         if (cfg.fresh) { delete cfg.fresh; await Store.set('sync', cfg); }
       }
       let dirty = false;
+      days.data.days = await Stocks.Days.get();
+      const before = JSON.stringify(days.data.sync);
+      let newDays = false;
       const still = new Set(host.lists().map(l => l.data));
       lists.forEach((l, i) => {
-        if (!still.has(l.data) || !l.data.sync) return;
-        const keep = (base) => { if (!baseOf(l) || !same(baseOf(l), base)) dirty = true; l.data.sync = { room: keys.room.slice(0, 12), base }; };
+        if (l !== days && (!still.has(l.data) || !l.data.sync)) return;
+        const keep = (base) => { if (l !== days && (!baseOf(l) || !same(baseOf(l), base))) dirty = true; l.data.sync = { room: keys.room.slice(0, 12), base }; };
         const want = view(l.type, doc.rec);
         if (!same(flat(l.type, l.data), sent[i])) { keep(sent[i]); again = true; return; } // changed while we were talking: next round
         if (same(want, sent[i])) return keep(want);
-        if (l.typing()) return keep(sent[i]); // do not redraw under the owner's fingers; it waits for the next round
-        write(l.type, l.data, want); keep(want); l.draw();
+        if (l === days) { write('bell', l.data, want); newDays = true; return keep(want); }
+        if (typing(l)) return keep(sent[i]);
+        write(l.type, l.data, want); keep(want); draw(l);
       });
       if (dirty) host.save();
+      if (newDays) await Stocks.Days.put(days.data.days);
+      if (JSON.stringify(days.data.sync) !== before) await Store.set('bellSync', days.data.sync);
       status.at = Date.now(); status.error = ''; wait = 0;
       return;
     }
@@ -177,7 +251,7 @@ const Sync = (() => {
   async function start(h) {
     host = h;
     cfg = await Store.get('sync', null);
-    window.addEventListener('torii:saved', (e) => { if (['widgets', 'phone'].includes(e.detail) && pending()) soon(500); });
+    window.addEventListener('torii:saved', (e) => { if (cfg && (e.detail === 'bellDays' || (['widgets', 'phone'].includes(e.detail) && pending()))) soon(500); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden || pending()) run(); });
     window.addEventListener('online', run);
     document.addEventListener('focusout', () => { if (cfg) soon(300); });
@@ -200,9 +274,6 @@ const Sync = (() => {
     if (!url) return 'That does not look like a web address.';
     const code = newCode(), k = await keysOf(code), r = await call(url, k, 'GET').catch(() => null);
     if (r?.status !== 404 || !r.headers.has('Content-Type') || !r.headers.get('Content-Type').startsWith('application/octet-stream')) return 'No syncing found at that address. Check it, and make sure the newest version is published.';
-    // the first task list and the first habits card on the page; others can be added with a right click
-    for (const type of Object.keys(KINDS)) { const l = host.lists().filter(x => x.type === type); if (!l.some(x => x.data.sync) && l[0]) l[0].data.sync = {}; }
-    host.save();
     return connect({ url, code, fresh: true });
   }
   // the phone: uses it
@@ -223,7 +294,7 @@ const Sync = (() => {
       if (!r?.ok) return 'No connection, so the online copy is still there. Try again.';
     }
     gen++; cfg = doc = keys = null; status.at = 0; status.error = '';
-    await Store.remove('sync');
+    await Store.remove('sync'); await Store.remove('bellSync');
     for (const l of host.lists()) delete l.data.sync;
     host.save(); tell();
     return '';
@@ -233,7 +304,7 @@ const Sync = (() => {
 
   // ---------- the window on the Mac ----------
   function open() {
-    const box = h('div', { class: 'modal sync-box', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Sync with my phone', translate: 'no' }), back = h('div', { class: 'modal-backdrop open' }, box), from = document.activeElement;
+    const box = h('div', { class: 'modal sync-box', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Sync with my phone', translate: 'no' }), back = h('div', { class: 'modal-backdrop open sync-back' }, box), from = document.activeElement;
     const close = () => { back.remove(); window.removeEventListener('torii:sync', line); window.removeEventListener('keydown', key, true); from?.focus?.({ preventScroll: true }); };
     const key = (e) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); close(); } };
     const note = h('p', { class: 'sync-note', role: 'status' });
@@ -253,9 +324,9 @@ const Sync = (() => {
           if (err) { end.disabled = false; note.textContent = err; } else paint();
         });
         box.replaceChildren(h('h3', {}, 'Sync with my phone'),
-          h('p', {}, 'On your phone, open Settings, tap the box under “Sync with my Mac” and type this code:'),
+          h('p', {}, 'On your phone, open your hub page, tap “Sync with my Mac” and type this code:'),
           h('div', { class: 'sync-code' }, shown),
-          h('p', {}, 'Keep it to yourself. Anyone with this code can read and change your tasks and habits.'), note,
+          h('p', {}, 'Keep it to yourself. Anyone with this code can read and change your lists and notes.'), note,
           h('div', { class: 'modal-actions' }, end, btn('Copy code', () => navigator.clipboard.writeText(shown).then(() => { note.textContent = 'Copied'; }, () => { note.textContent = 'Could not copy. Type it by hand.'; })), btn('Done', close, 'pill-accent')));
         note.textContent = when();
         return;
@@ -269,8 +340,8 @@ const Sync = (() => {
         go.disabled = false;
         if (err && !(cfg && !cfg.gone)) note.textContent = err; else paint();
       } },
-      h('p', {}, 'Your tasks and habits will be the same here and on your phone. They are scrambled before they leave this computer.'),
-      h('label', { class: 'sync-label' }, 'Address of your phone page', input), note,
+      h('p', {}, 'Your tasks, habits, notes, links and stocks will be the same here and on your phone. They are scrambled before they leave this computer.'),
+      h('label', { class: 'sync-label' }, 'Address of your phone page (on the phone it is under Settings)', input), note,
       h('div', { class: 'modal-actions' }, btn('Cancel', close), go)));
       input.focus();
     }
@@ -280,17 +351,17 @@ const Sync = (() => {
   }
 
   // right click on a task list or habits card on the Mac: take part in syncing or not
-  for (const type of Object.keys(KINDS)) {
+  for (const type of CARDS) {
     const render = Widgets[type].render;
     Widgets[type].render = function (body, data, ctx) {
       return render.call(this, body, data, { ...ctx, menu: (fn) => ctx.menu((e) => {
         const own = fn(e);
-        if (!cfg || cfg.gone || host.auto || e.target.closest('input')) return own;
+        if (!cfg || cfg.gone || host.auto || e.target.closest('input, textarea')) return own;
         const flip = data.sync ? ['Stop syncing this card', () => { delete data.sync; ctx.save(); }] : ['Sync with my phone', () => { data.sync = {}; ctx.save(); run(); }];
         return [...own, ...(own.length ? [null] : []), flip];
       }) });
     };
   }
 
-  return { start, open, join, stop, when, get on() { return !!cfg && !cfg.gone; }, get gone() { return !!cfg?.gone; }, _: { flat, view, merge, adopt, write, prune, seal, unseal, keysOf, tidy, valid, run } };
+  return { start, open, join, stop, when, get on() { return !!cfg && !cfg.gone; }, get gone() { return !!cfg?.gone; }, _: { flat, view, merge, adopt, write, blend, prune, seal, unseal, keysOf, tidy, valid, run } };
 })();

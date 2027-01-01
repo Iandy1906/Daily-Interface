@@ -45,7 +45,7 @@ plitka/
                        Card heights grow with their lists (TALL). Hold = ctx.menu, swipe = next page. Test touch with pointerType 'touch'
                        Online: wrangler.jsonc + server/worker.js (Cloudflare Workers, project `daily-interface`, deploys on every merge to main): "/" gives phone.html,
                        /prices/* asks Yahoo (only the two addresses stocks.js uses). plitka/.assetsignore lists files that stay offline. phone.webmanifest and icons/phone-*.png are for the home screen
-  js/sync.js           tasks and habits shared by the hub and the phone (Sync.start/open/join/stop), css/sync.css. Three-way merge per item: the card keeps the state after the
+  js/sync.js           tasks, habits, notes, links, stock lists and bellDays shared by the hub and the phone (Sync.start/open/join/stop), css/sync.css. Three-way merge per item: the card keeps the state after the
                        last sync in data.sync.base; the package is { key: [value, time] }, null = deleted. Key `sync` = { url, code, fresh?, gone? }. Store.set sends `torii:saved`.
                        Server: /sync in server/worker.js, class Sync (Durable Object). The code never leaves the devices. Changing a card's list needs no extra work, just ctx.save()
   sw.js                the phone page without a signal (network first, then cache); only registered on http(s)
