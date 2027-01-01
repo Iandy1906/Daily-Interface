@@ -36,8 +36,9 @@ const Stocks = (() => {
   const pct = (v) => Number.isFinite(v) ? h('span', { class: 'st-pct ' + (v < 0 ? 'dn' : 'up') }, `${v < 0 ? '▼' : '▲'} ${Math.abs(v).toFixed(2)}%`) : h('span', { class: 'st-pct' }, '—');
 
   // ---------- prices ----------
-  const BASE = 'https://query1.finance.yahoo.com';
-  const ORIGINS = { origins: [BASE + '/*'] };
+  const YAHOO = 'https://query1.finance.yahoo.com', ORIGINS = { origins: [YAHOO + '/*'] };
+  // the extension asks Yahoo itself; a web page is not allowed to, so there server/worker.js asks for it
+  const BASE = /^https?:$/.test(location.protocol) ? '/prices' : YAHOO;
   const allowed = () => chrome.permissions?.contains ? chrome.permissions.contains(ORIGINS) : Promise.resolve(true);
   const cache = new Map(); // url → { at, v, p }; shared by all cards
   let pausedUntil = 0;

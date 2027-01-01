@@ -43,6 +43,8 @@ plitka/
   phone.html           the hub on a phone: js/phone.js instead of app.js (no grid, no editor), css/phone.css. Reuses the same widgets, looks, pages and stocks.
                        Works as an ordinary web page; everything is in one key `phone` { look, name, greetings, lang, widgets }, first filled from the hub's data (read only).
                        Card heights grow with their lists (TALL). Hold = ctx.menu, swipe = next page. Test touch with pointerType 'touch'
+                       Online: wrangler.jsonc + server/worker.js (Cloudflare Workers, project `daily-interface`, deploys on every merge to main): "/" gives phone.html,
+                       /prices/* asks Yahoo (only the two addresses stocks.js uses). plitka/.assetsignore lists files that stay offline. phone.webmanifest and icons/phone-*.png are for the home screen
   js/app.js            IIFE: настройки, тема, сетка, редактор, модалки, панель, тосты, хоткеи
 tests/e2e.mjs          Playwright-смоук (npm test)
 tests/perf.mjs         замер скорости (npm run perf; --profile — топ функций): открытие с тяжёлой картинкой, долгие задачи, цена ползунка

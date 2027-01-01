@@ -13,6 +13,7 @@
 - No scrolling in cards you type in: Tasks, Habits and My watchlist hide the typing box until you press +, and a long list becomes pages (arrows or mouse wheel). Notes and the market strip have pages too. A short watchlist opens its chart in a window.
 - Stock charts glow, and their line is never red or green, since those mean down and up.
 - Phone screens (phone.html): Today, Stocks, Notes and Colors in one column, with the same cards as the hub. Hold a task, habit, link or stock for its menu, slide along a chart to read it. Right click the hub's background → Phone preview. It keeps its own copy of the data; syncing is not there yet.
+- The phone screens can go online with Cloudflare Workers (wrangler.jsonc): they open from a home screen icon, and a small helper (server/worker.js) fetches stock prices for them.
 
 ## 1.1.0 — stock cards
 - Opening Bell: your morning stocks with live price, chart, volume and the high and low from before the bell. Point at the chart for details. The stock lights up for ten minutes when it crosses one of those levels.

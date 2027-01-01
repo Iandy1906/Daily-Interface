@@ -1,0 +1,13 @@
+// Puts the phone version online with Cloudflare Workers (free plan). Cloudflare reads this file each time main changes on GitHub.
+{
+  "name": "daily-interface", // must be the same as the project name on Cloudflare
+  "main": "server/worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./plitka",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "run_worker_first": ["/", "/prices/*"]
+  }
+}
