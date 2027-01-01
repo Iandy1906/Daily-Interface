@@ -4,6 +4,11 @@
 Минор — заметный этап (новая большая возможность или пачка), патч — только починки, мажор — крупный перелом (несовместимые данные, полная переделка).
 Версия живёт в `plitka/manifest.json` (её видно в панели настроек) и `package.json`.
 
+## 1.1.0 — stock cards
+- Opening Bell: your morning stocks with live price, chart, volume and the high and low from before the bell. Point at the chart for details. The stock lights up for ten minutes when it crosses one of those levels.
+- Past Opening Bells (one week), My watchlist, and a market strip with the next bell. "+ Stocks" in the list of layouts makes a page with all four.
+- New optional access: query1.finance.yahoo.com, asked for with a button in the card.
+
 ## 1.0.5
 - Погода при обновлении — спокойная «волна»: градусы, город и строка под ним по очереди мягко светлеют и гаснут (раньше быстро бегал блик); кружок вместо значка тоже медленнее.
 

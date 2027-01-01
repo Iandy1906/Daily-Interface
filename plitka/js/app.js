@@ -2236,9 +2236,9 @@ const STAR_SVG = '<svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.
     let n = scenes.list.length + 1;
     while (scenes.list.some(s => s.name === `${I18N.t('Раскладка')} ${n}`)) n++;
     const id = 's' + Math.random().toString(36).slice(2, 9);
-    scenes.list.push({ id, name: `${I18N.t('Раскладка')} ${n}` });
-    if (kind !== 'copy') applySettings(cleanSettings({}));
-    applyState(kind === 'copy' ? { widgets: structuredClone(stripGeom(allWidgets())), layouts: structuredClone(layouts) } : defaultState());
+    scenes.list.push({ id, name: kind === 'stocks' ? 'Stocks' : `${I18N.t('Раскладка')} ${n}` });
+    if (kind === 'default') applySettings(cleanSettings({}));
+    applyState(kind === 'stocks' ? cleanState(...Object.values(Stocks.page())) : kind === 'copy' ? { widgets: structuredClone(stripGeom(allWidgets())), layouts: structuredClone(layouts) } : defaultState());
     scenes.active = id;
     saveScenes();
     paintSceneButtons();
@@ -2322,7 +2322,8 @@ const STAR_SVG = '<svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.
         }),
         h('div', { class: 'sm-actions' },
           h('button', { type: 'button', class: 'pill small', onclick: async () => { await addScene('copy'); paint(); } }, '+ Копия текущей'),
-          h('button', { type: 'button', class: 'pill small', onclick: async () => { await addScene('default'); paint(); } }, '+ Стандартная')));
+          h('button', { type: 'button', class: 'pill small', onclick: async () => { await addScene('default'); paint(); } }, '+ Стандартная'),
+          h('button', { type: 'button', class: 'pill small', onclick: async () => { await addScene('stocks'); paint(); } }, '+ Stocks')));
       place();
     };
     // над кнопкой (полоса редактора и док — внизу экрана), прижато к её краю и в пределах экрана
@@ -2363,7 +2364,7 @@ const STAR_SVG = '<svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.
       const full = await Store.get('myimg:' + it.id, null);
       if (full) gallery.push({ thumb: it.thumb, full });
     }
-    const data = { app: 'torii', v: 3, settings, widgets: stripGeom(allWidgets()), layouts, scenes: { ...scenes, states }, linkIcons: LinkIcons.map, myImages: gallery };
+    const data = { app: 'torii', v: 3, settings, widgets: stripGeom(allWidgets()), layouts, scenes: { ...scenes, states }, linkIcons: LinkIcons.map, myImages: gallery, bellDays: await Stocks.Days.get() };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const a = h('a', { href: URL.createObjectURL(blob), download: 'torii-backup.json' });
     a.click();
@@ -2399,6 +2400,7 @@ const STAR_SVG = '<svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.
         await Store.set('scene:' + s.id, st);
       }
       await Store.set('scenes', sc);
+      if (d.bellDays) await Store.set('bellDays', Stocks.Days.clean(d.bellDays)); // Opening Bell stocks by day (backups from 1.1)
       if (d.linkIcons) await Store.set('linkIcons', LinkIcons.clean(d.linkIcons)); // свои иконки ссылок (бэкапы с 0.13)
       // «Мои картинки» (бэкапы с 1.0.4) — добавляем к своим, с конца, чтобы порядок из бэкапа сохранился
       const okImg = (s) => typeof s === 'string' && s.startsWith('data:image/');

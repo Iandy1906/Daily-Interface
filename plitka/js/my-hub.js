@@ -115,7 +115,8 @@
   const rest = () => { card?.classList.remove('mh-tilt'); for (const p of ['--rx', '--ry', '--mx', '--my']) card?.style.removeProperty(p); card = null; };
   document.addEventListener('pointermove', (e) => {
     // flat while arranging, dragging or typing, and for the search bar
-    const item = e.pointerType === 'mouse' && !e.buttons && !document.body.classList.contains('editing')
+    const item = e.pointerType === 'mouse' && !e.buttons && !e.target.closest?.('.st-hit') // still while reading a stock chart
+      && !document.body.classList.contains('editing')
       ? e.target.closest?.('.grid-stack-item') : null;
     const next = item?.querySelector('.w.glass:not([data-type="search"]):not([data-type="webpage"])');
     if (next !== card) rest();
