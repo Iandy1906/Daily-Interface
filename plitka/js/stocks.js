@@ -201,6 +201,11 @@ const Stocks = (() => {
     return { el, set(v) { q = v; draw(); }, destroy() { ro.disconnect(); leave(); } };
   }
 
+  // the full screen (stock-full.js); on the phone there is none, and this answers false
+  const goBig = (t, list, source, from, toast) => { if (!window.StockFull) return false; hideTip(); StockFull.open(t, { list, source, from, toast }); return true; };
+  // a click on one stock's chart or numbers opens that stock
+  const bigOn = (el, ctx, list, source, skip) => { if (window.StockFull) el.addEventListener('click', (e) => { const p = e.target.closest('.st-stock'); if (!p || document.body.classList.contains('editing') || (skip && e.target.closest(skip))) return; e.preventDefault(); goBig(p.dataset.t, list(), source(), p, ctx.toast); }); };
+
   // ---------- what every card needs: permission, refreshing, clean-up ----------
   const SAY = { busy: 'Yahoo Finance asked us to slow down. Trying again soon.', unknown: 'No stock with this ticker' };
   const say = (e) => SAY[e?.code] || 'No connection to prices. Trying again soon.';
@@ -298,7 +303,7 @@ const Stocks = (() => {
   // one stock with its chart. past — a past day, with what happened since
   function panel(s, past, every) {
     const name = h('span', { class: 'st-name' }), px = h('b', { class: 'st-px' }, '…'), ch = h('span'), note = h('div', { class: 'st-note', 'aria-live': 'polite' }), zone = h('div'), g = chart();
-    const el = h('section', { class: 'st-stock', translate: 'no' }, h('div', { class: 'st-row' }, h('strong', {}, INDEXES[s.t] || s.t), name), h('div', { class: 'st-row' }, px, ch), g.el, zone, note);
+    const el = h('section', { class: 'st-stock', translate: 'no', 'data-t': s.t }, h('div', { class: 'st-row' }, h('strong', {}, INDEXES[s.t] || s.t), name), h('div', { class: 'st-row' }, px, ch), g.el, zone, note);
     return {
       el, destroy: g.destroy,
       async update(since) {
@@ -356,6 +361,8 @@ const Stocks = (() => {
       });
       window.addEventListener(CHANGED, c.tick);
       ctx.menu(() => [['Change stocks', edit], ['Refresh now', c.tick]]);
+      const mine = () => list.map(s => s.t), source = () => 'from your Opening Bell';
+      bigOn(body, ctx, mine, source); ctx.full?.(() => { list.length ? goBig(list[0].t, mine(), source(), body, ctx.toast) : edit(); });
       return { destroy() { clear(); c.destroy(); window.removeEventListener(CHANGED, c.tick); } };
     },
   };
@@ -366,7 +373,7 @@ const Stocks = (() => {
     defaults: { glass: true },
     settings: [GLASS_SETTING],
     render(body, data, ctx) {
-      let panels = [], built = null, sel = null;
+      let panels = [], built = null, sel = null, mine = [];
       const clear = () => { panels.forEach(p => p.destroy()); panels = []; };
       const add = () => editDay(ctx, sel || shiftTrade(today()), []);
       const shiftTrade = (d) => { do d = shift(d, -1); while (!trades(d)); return d; };
@@ -382,7 +389,7 @@ const Stocks = (() => {
             if (!sel) return void box.replaceChildren(h('div', { class: 'w-empty' }, h('div', { class: 'w-muted' }, 'Your Opening Bell stocks move here the next trading day and stay for a week.'), h('button', { type: 'button', class: 'pill small', onclick: add }, 'Add past days')));
             tabs.replaceChildren(...days.map(d => h('button', { type: 'button', class: 'st-tab', 'aria-pressed': String(d === sel), onclick: () => { sel = d; c.tick(); } },
               h('b', {}, `${fmtDay(d, { weekday: 'short' })} ${+d.slice(8)}`), h('span', { translate: 'no' }, all[d].map(x => x.t).join(' ')))));
-            panels = all[sel].map(s => panel(s, sel, MIN));
+            mine = all[sel].map(s => s.t); panels = all[sel].map(s => panel(s, sel, MIN));
             grid.replaceChildren(...panels.map(p => p.el));
             box.replaceChildren(tabs, grid);
           }
@@ -393,6 +400,8 @@ const Stocks = (() => {
       });
       window.addEventListener(CHANGED, c.tick);
       ctx.menu(() => [['Add past days', add], ['Refresh now', c.tick]]);
+      const source = () => `from your Opening Bell on ${fmtDay(sel, { weekday: 'long' })}`;
+      bigOn(body, ctx, () => mine, source); ctx.full?.(() => { sel && mine.length ? goBig(mine[0], mine, source(), body, ctx.toast) : add(); });
       return { destroy() { clear(); c.destroy(); window.removeEventListener(CHANGED, c.tick); } };
     },
   };
@@ -451,7 +460,7 @@ const Stocks = (() => {
           rows.replaceChildren(...data.items.map(({ t, n }) => {
             const q = got[t], v = change(q?.price, q?.prev);
             return h('div', { class: 'st-item' + (open === t ? ' on' : ''), 'data-t': t, translate: 'no' },
-              h('button', { type: 'button', class: 'st-pick', 'aria-expanded': String(open === t), onclick: (e) => { if (!tall()) return openBig(t, box, () => remove(t), { from: 'watchlist', at: e.currentTarget }); data.open = data.open === t ? null : t; ctx.save(); c.tick(); } },
+              h('button', { type: 'button', class: 'st-pick', 'aria-expanded': String(open === t), onclick: (e) => { if (!tall()) return goBig(t, mine(), 'from your watchlist', e.currentTarget, ctx.toast) || openBig(t, box, () => remove(t), { from: 'watchlist', at: e.currentTarget }); data.open = data.open === t ? null : t; ctx.save(); c.tick(); } },
                 h('span', { class: 'st-who' }, h('strong', {}, t), h('small', {}, n)), q ? spark(q.line, v >= 0) : null, h('span', { class: 'st-num' }, h('b', {}, q ? '$' + money(q.price) : '—'), pct(v))),
               h('button', { type: 'button', class: 'st-x', title: `Remove ${t}`, 'aria-label': `Remove ${t}`, onclick: () => remove(t) }, '×'));
           }));
@@ -460,6 +469,9 @@ const Stocks = (() => {
           await detail?.update();
         };
       });
+      const mine = () => data.items.map(x => x.t);
+      bigOn(body, ctx, mine, () => 'from your watchlist');
+      ctx.full?.(() => { if (mine().length) goBig(mine().includes(data.open) ? data.open : mine()[0], mine(), 'from your watchlist', body, ctx.toast); });
       ctx.menu((e) => { const t = e.target.closest('.st-item')?.dataset.t; return t ? [[`Remove ${t}`, () => remove(t), 'danger'], ['Refresh now', c.tick]] : [['Refresh now', c.tick]]; });
       return { destroy() { close(); pages?.destroy(); if (closeBig?.anchor === box) closeBig(); c.destroy(); } };
     },
@@ -499,7 +511,7 @@ const Stocks = (() => {
   }
 
   // one tile. The line comes from the shared request; open, high, low and volume load when the cursor arrives
-  function tile(t, onRemove) {
+  function tile(t, onRemove, open = () => false) {
     const g = chart(true), nums = h('span', { class: 'st-row' }, '…'), text = h('div', { class: 'st-tx' }, h('small', {}, label(t)), nums);
     const el = h('div', { class: 'st-cell', 'data-t': t, translate: 'no' }, text, g.el);
     let base = null, full = null;
@@ -510,8 +522,9 @@ const Stocks = (() => {
     };
     el.addEventListener('pointerenter', details);
     el.addEventListener('focusin', details);
-    el.addEventListener('click', () => openBig(t, el, onRemove));
-    el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); openBig(t, el, onRemove); } });
+    const more = () => open(t, el) || openBig(t, el, onRemove);
+    el.addEventListener('click', (e) => { e.preventDefault(); more(); });
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); more(); } });
     return {
       el, text,
       set(q) {
@@ -618,7 +631,7 @@ const Stocks = (() => {
         paint(); clock = setInterval(paint, 15000);
         return async () => {
           const key = data.items.join();
-          if (key !== built) { built = key; clear(); tiles = data.items.map(t => tile(t, () => remove(t))); grid.replaceChildren(...tiles.map(x => x.el), last); fit(); }
+          if (key !== built) { built = key; clear(); tiles = data.items.map(t => tile(t, () => remove(t), (x, el) => goBig(x, data.items, 'from your market strip', el, ctx.toast))); grid.replaceChildren(...tiles.map(x => x.el), last); fit(); }
           try {
             const list = data.items, got = await many(list, 29000);
             if (list !== data.items) return;
@@ -627,6 +640,7 @@ const Stocks = (() => {
           } catch (e) { box.title = say(e); }
         };
       });
+      ctx.full?.(() => { if (data.items.length) goBig(data.items[0], data.items, 'from your market strip', body, ctx.toast); });
       ctx.menu((e) => {
         const t = e.target.closest('.st-cell')?.dataset.t;
         return [['Add stocks or ETFs', () => edit(false)], ['Change the list or order', () => edit(true)], ['Refresh now', c.tick], ...(t ? [null, [`Remove ${label(t)}`, () => remove(t), 'danger']] : [])];
@@ -646,5 +660,8 @@ const Stocks = (() => {
     const list = [['market', 0, 0, 24, 1], ['bell', 0, 1, 16, 6], ['bellweek', 0, 7, 16, 5], ['watchlist', 16, 1, 8, 11]];
     return { widgets: list.map(([type]) => ({ id: 'w-' + type, type, data: {} })), layouts: { lg: Object.fromEntries(list.map(([t, x, y, w, hh]) => ['w-' + t, { x, y, w, h: hh }])) } };
   };
-  return { Days, page, phase, today, crossing, parseDays, quote };
+  const fmtHour = (t) => new Date(t).toLocaleTimeString(I18N.locale(), { hour: 'numeric' });
+  // pieces for stock-full.js
+  const parts = { load, sym, parseChart, quote, allowed, say, ny, phase, today, label, money, usd, volume, change, pct, fmtDay, fmtTime, fmtHour, many, spark };
+  return { Days, page, phase, today, crossing, parseDays, quote, parts };
 })();

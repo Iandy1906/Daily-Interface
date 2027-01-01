@@ -1,6 +1,6 @@
 // "Neurons": a map of the notes in Obsidian. Topics (notes that others link to) are cells, the notes around them are the bright branch tips,
 // and links between topics are fibres with light running along them.
-// The card reads titles and links only (learn.js writes the searches), through the "Local REST API" add-on in Obsidian, on this computer. The add-on's key has its own place in Store
+// The card reads titles and links only (learn.js writes the searches, brain-full.js reads and edits a note on the full screen), through the "Local REST API" add-on in Obsidian, on this computer. The add-on's key has its own place in Store
 // (`brainKey`): never in the card's data, a backup, a layout or the phone sync. The last map is kept in `brain`, for when Obsidian is closed.
 (() => {
   const ADDRESS = 'http://127.0.0.1:27123', ORIGINS = { origins: [ADDRESS.replace(/:\d+$/, '') + '/*'] };
@@ -156,8 +156,8 @@
 
   // ---------- drawing ----------
   const FAR = 4.6; // how far the camera stands
-  const MOVE = `uniform vec2 look;uniform float wide,time;
-vec4 put(vec3 p){float c=cos(look.x),s=sin(look.x);p=vec3(p.x*c+p.z*s,p.y,p.z*c-p.x*s);c=cos(look.y);s=sin(look.y);p=vec3(p.x,p.y*c-p.z*s,p.z*c+p.y*s);return vec4(p.x/wide,p.y,0.,1.-p.z/${FAR.toFixed(1)});}
+  const MOVE = `uniform vec2 look;uniform float wide,time,zoom;uniform vec3 mid;
+vec4 put(vec3 p){p-=mid;float c=cos(look.x),s=sin(look.x);p=vec3(p.x*c+p.z*s,p.y,p.z*c-p.x*s);c=cos(look.y);s=sin(look.y);p=vec3(p.x,p.y*c-p.z*s,p.z*c+p.y*s);return vec4(p.x*zoom/wide,p.y*zoom,0.,max(.15,1.-p.z/${FAR.toFixed(1)}));}
 vec3 sway(float u,float ph){float t=time*.7+ph*40.;return vec3(sin(t),cos(t*.83),sin(t*.61))*.011*u*u;}`;
   const COLOR = 'uniform vec3 ink[9];vec3 hue(float i){return ink[int(i)%9];}uniform float hot,heat;float lit(float a,float b){return hot<0.?1.:mix(1.,(abs(a-hot)<.5||abs(b-hot)<.5)?1.35:.28,heat);}';
   const TV = `#version 300 es
@@ -173,7 +173,7 @@ o=vec4(c*v*L*.6,1);}`;
   const DV = `#version 300 es
 precision highp float;layout(location=0)in vec3 p;layout(location=1)in vec3 q;layout(location=2)in vec3 x;layout(location=3)in vec2 y;out vec2 Q;out vec3 C;out float K;${MOVE}${COLOR}
 void main(){Q=q.xy;vec3 a=p;float b=1.;if(y.y>1.5){a+=vec3(sin(time*.11+y.x*50.),cos(time*.09+y.x*80.),0)*.05;b=.55+.45*sin(time*.9+y.x*60.);}else{a+=sway(y.y,y.x);b=.86+.14*sin(time*1.3+y.x*30.);}
-vec4 s=put(a);s.xy+=q.xy*q.z/vec2(wide,1);gl_Position=s;C=hue(x.x)*x.z*b*lit(x.y,x.y)*.6;K=y.y==1.||y.y==0.?1.:0.;}`;
+vec4 s=put(a);s.xy+=q.xy*q.z*zoom/vec2(wide,1);gl_Position=s;C=hue(x.x)*x.z*b*lit(x.y,x.y)*.6;K=y.y==1.||y.y==0.?1.:0.;}`;
   const DF = `#version 300 es
 precision highp float;in vec2 Q;in vec3 C;in float K;out vec4 o;void main(){float r=dot(Q,Q),m=smoothstep(.34,.22,r);o=vec4(mix(C*max(0.,exp(-r*3.6)-.027),mix(C,vec3(.6),.3)*m+C*.35*max(0.,1.-r)*(1.-m),K),1);}`;
   const QV = '#version 300 es\nlayout(location=0)in vec2 p;out vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,0,1);}';
@@ -197,7 +197,9 @@ void main(){vec3 c=texture(img,v).rgb*1.55+texture(b1,v).rgb*.75+texture(b2,v).r
     const tubes = shapeOf([3, 3, 3, 3], TUBE), dots = shapeOf([3, 3, 3, 2], DOT), beads = shapeOf([3, 3, 3, 2], DOT), full = shapeOf([2], 2);
     const fill = (s, data) => { gl.bindBuffer(gl.ARRAY_BUFFER, s.buf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); s.n = data.length / s.per; };
     fill(full, new Float32Array([-1, -1, 3, -1, -1, 3]));
-    let runs = [], W = 0, H = 0, soft = null, room = {}, alive = true, ok = false, raf = 0, last = 0, time = Math.random() * 60, ink = null, inkAt = -1e9, hot = -1, heat = 0, goal = 0, look = [0, 0], aim = [0, 0], wide = 1.5, near = false;
+    let runs = [], W = 0, H = 0, soft = null, room = {}, alive = true, ok = false, raf = 0, last = 0, time = Math.random() * 60, ink = null, inkAt = -1e9, hot = -1, heat = 0, goal = 0, look = [0, 0], aim = [0, 0], wide = 1.5, near = false, resting = false;
+    // the big map (brain-full.js): turned by hand, zoomed, with `mid` in the middle. On the card all of it stays at rest
+    const view = { turn: [0, 0], zoom: 1, mid: [0, 0, 0] }, goalView = { turn: [0, 0], zoom: 1, mid: [0, 0, 0] };
     const target = (w, h) => { const t = gl.createTexture(), f = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h); for (const q of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, q, gl.LINEAR); for (const q of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, q, gl.CLAMP_TO_EDGE); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return { t, f, w, h }; };
     function size(w, h) {
       for (const r of Object.values(room)) { gl.deleteTexture(r.t); gl.deleteFramebuffer(r.f); }
@@ -210,10 +212,10 @@ void main(){vec3 c=texture(img,v).rgb*1.55+texture(b1,v).rgb*.75+texture(b2,v).r
       room = { all: target(w, h), a: target(...q(2)), a2: target(...q(2)), b: target(...q(4)), b2: target(...q(4)) };
     }
     const pass = (q, to, imgs, way) => { gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.f : null); gl.viewport(0, 0, to ? to.w : W, to ? to.h : H); gl.useProgram(q.p); imgs.forEach(([n, r], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, r.t); gl.uniform1i(U(q, n), i); }); if (way) gl.uniform2f(U(q, 'way'), ...way); gl.bindVertexArray(full.vao); gl.drawArrays(gl.TRIANGLES, 0, 3); };
-    const place = (p) => { let [x, y, z] = p, c = Math.cos(look[0]), s = Math.sin(look[0]); [x, z] = [x * c + z * s, z * c - x * s]; c = Math.cos(look[1]); s = Math.sin(look[1]); [y, z] = [y * c - z * s, z * c + y * s]; const w = 1 - z / FAR, r = Math.min(2, devicePixelRatio || 1); return [(x / wide / w * .5 + .5) * W / r, (.5 - y / w * .5) * H / r]; };
+    const place = (p) => { let [x, y, z] = add(p, view.mid, -1), c = Math.cos(look[0]), s = Math.sin(look[0]); [x, z] = [x * c + z * s, z * c - x * s]; c = Math.cos(look[1]); s = Math.sin(look[1]); [y, z] = [y * c - z * s, z * c + y * s]; const w = Math.max(.15, 1 - z / FAR) / view.zoom, r = Math.min(2, devicePixelRatio || 1); return [(x / wide / w * .5 + .5) * W / r, (.5 - y / w * .5) * H / r]; };
     function draw(now) {
       raf = 0;
-      if (!alive || !ok) return;
+      if (!alive || !ok || resting) return;
       const gap = now - last, busy = near || heat > .02;
       if (gap < (busy ? 14 : 30)) return next();
       last = now;
@@ -225,13 +227,15 @@ void main(){vec3 c=texture(img,v).rgb*1.55+texture(b1,v).rgb*.75+texture(b2,v).r
       if (!still.matches) time += dt;
       heat += (goal - heat) * Math.min(1, dt * 9);
       const want = still.matches ? [0, 0] : [Math.sin(time * .17) * .13 + aim[0] * .16, Math.sin(time * .13) * .05 + aim[1] * .09];
-      look = look.map((v, i) => v + (want[i] - v) * Math.min(1, dt * 3));
+      const quick = still.matches ? 1 : Math.min(1, dt * 7), ease = (a, b) => a.map((v, i) => v + (b[i] - v) * quick), was = view.turn;
+      view.turn = ease(was, goalView.turn); view.mid = ease(view.mid, goalView.mid); view.zoom += (goalView.zoom - view.zoom) * quick;
+      look = look.map((v, i) => { const own = v - was[i]; return own + (want[i] - own) * Math.min(1, dt * 3) + view.turn[i]; });
       const moving = new Float32Array(runs.length * 6 * DOT); let m = 0;
       for (const q of runs) { const u = (((time * q.pace + q.ph) % 1) + 1) % 1, p = q.way(u), on = Math.min(1, Math.min(u, 1 - u) * 9), id = hot === q.b ? q.b : q.a;
         for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { moving.set([p[0], p[1], p[2], x, y, q.size * (.5 + .5 * on), q.b, id, 1.5 * on, q.ph, 0], m); m += DOT; } }
       fill(beads, moving);
       gl.bindFramebuffer(gl.FRAMEBUFFER, soft.f); gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
-      for (const [q, s] of [[P.tube, tubes], [P.dot, dots], [P.dot, beads]]) { if (!s.n) continue; gl.useProgram(q.p); gl.uniform2f(U(q, 'look'), ...look); gl.uniform1f(U(q, 'wide'), wide); gl.uniform1f(U(q, 'time'), time); gl.uniform1f(U(q, 'hot'), hot); gl.uniform1f(U(q, 'heat'), heat); gl.uniform3fv(U(q, 'ink'), ink); gl.bindVertexArray(s.vao); gl.drawArrays(gl.TRIANGLES, 0, s.n); }
+      for (const [q, s] of [[P.tube, tubes], [P.dot, dots], [P.dot, beads]]) { if (!s.n) continue; gl.useProgram(q.p); gl.uniform2f(U(q, 'look'), ...look); gl.uniform1f(U(q, 'wide'), wide); gl.uniform1f(U(q, 'zoom'), view.zoom); gl.uniform3f(U(q, 'mid'), ...view.mid); gl.uniform1f(U(q, 'time'), time); gl.uniform1f(U(q, 'hot'), hot); gl.uniform1f(U(q, 'heat'), heat); gl.uniform3fv(U(q, 'ink'), ink); gl.bindVertexArray(s.vao); gl.drawArrays(gl.TRIANGLES, 0, s.n); }
       gl.disable(gl.BLEND);
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, soft.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, room.all.f); gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
       const { all, a, a2, b, b2 } = room;
@@ -242,7 +246,7 @@ void main(){vec3 c=texture(img,v).rgb*1.55+texture(b1,v).rgb*.75+texture(b2,v).r
       canvas.parentElement.classList.add('live');
       if (!still.matches || heat !== goal && Math.abs(heat - goal) > .01) next();
     }
-    const next = () => { if (alive && ok && !raf) raf = requestAnimationFrame(draw); };
+    const next = () => { if (alive && ok && !resting && !raf) raf = requestAnimationFrame(draw); };
     const ready = () => { if (!alive) return; if (fast && Object.values(P).some(q => !gl.getProgramParameter(q.p, fast.COMPLETION_STATUS_KHR))) return setTimeout(ready, 40);
       const bad = Object.entries(P).find(([, q]) => !gl.getProgramParameter(q.p, gl.LINK_STATUS));
       if (bad) { console.warn('[brain]', bad[0], gl.getProgramInfoLog(bad[1].p), gl.getAttachedShaders(bad[1].p).map(s => gl.getShaderInfoLog(s)).join('\n')); canvas.parentElement.classList.add('flat'); return; }
@@ -254,6 +258,17 @@ void main(){vec3 c=texture(img,v).rgb*1.55+texture(b1,v).rgb*.75+texture(b2,v).r
       show(g, w) { wide = w; gl.bindVertexArray(null); fill(tubes, g.tubes); fill(dots, g.dots); runs = g.runs; last = 0; next(); },
       light(cell) { if (cell >= 0) hot = cell; goal = cell >= 0 ? 1 : 0; next(); },
       aim(x, y, on) { aim = [x, y]; near = on; next(); }, place,
+      rest(on) { resting = on; last = 0; next(); },
+      get zoom() { return view.zoom; },
+      turn(x, y) { const t = goalView.turn; goalView.turn = [t[0] + x, Math.max(-1.2, Math.min(1.2, t[1] + y))]; last = 0; next(); },
+      // x, y: where the mouse is, -1…1; that place stays under it
+      scale(by, x = 0, y = 0) {
+        const z = goalView.zoom, n = goalView.zoom = Math.max(.7, Math.min(6, z * by)), k = 1 / z - 1 / n, u = x * wide * k, v = y * k, [a, b] = look;
+        const q = [u, v * Math.cos(b), -v * Math.sin(b)], m = add(goalView.mid, [q[0] * Math.cos(a) - q[2] * Math.sin(a), q[1], q[2] * Math.cos(a) + q[0] * Math.sin(a)]), lim = Math.max(0, 1 - .8 / n);
+        goalView.mid = [Math.max(-wide * lim, Math.min(wide * lim, m[0])), Math.max(-lim, Math.min(lim, m[1])), Math.max(-.6, Math.min(.6, m[2]))]; last = 0; next();
+      },
+      whole() { goalView.turn = [0, 0]; goalView.mid = [0, 0, 0]; goalView.zoom = 1; last = 0; next(); },
+      fly(p, zoom) { goalView.mid = [...p]; goalView.zoom = zoom ?? goalView.zoom; last = 0; next(); },
       destroy() { alive = false; cancelAnimationFrame(raf); ro.disconnect(); gl.getExtension('WEBGL_lose_context')?.loseContext(); },
     };
   }
@@ -268,7 +283,7 @@ void main(){vec3 c=texture(img,v).rgb*1.55+texture(b1,v).rgb*.75+texture(b2,v).r
     box.append(h('h3', {}, 'Connect Obsidian'),
       h('ol', { class: 'brain-steps' }, h('li', {}, 'In Obsidian, press ⌘ , and open ', h('b', {}, 'Local REST API'), ' at the bottom left.'), h('li', {}, 'Turn on ', h('b', {}, 'Enable non-encrypted (HTTP) server'), '. It only answers programs on this Mac.'), h('li', {}, 'Copy the ', h('b', {}, 'API key'), ' and paste it here.')),
       h('label', { for: 'brain-key' }, 'API key'), field, note,
-      h('p', { class: 'brain-small' }, 'The key stays in this browser. The card reads note titles and links, not what you wrote in them. Searches from your hub are saved as new notes: the brain button in the search bar pauses that.'),
+      h('p', { class: 'brain-small' }, 'The key stays in this browser. The map reads note titles and links. A note’s text is read only when you open it here, and changed only when you press Save. Searches from your hub are saved as new notes: the brain button in the search bar pauses that.'),
       h('div', { class: 'modal-actions' }, h('button', { type: 'button', class: 'pill', onclick: close }, 'Cancel'), go));
     box.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -291,7 +306,7 @@ void main(){vec3 c=texture(img,v).rgb*1.55+texture(b1,v).rgb*.75+texture(b2,v).r
     document.body.append(back); field.focus();
   }
 
-  window.Brain = { call, shape, nameOf, CHANGED };
+  window.Brain = { call, shape, nameOf, CHANGED, build, drawing, readNotes, clean, SAMPLE, connect };
 
   // ---------- the card ----------
   Widgets.brain = {
@@ -331,7 +346,9 @@ void main(){vec3 c=texture(img,v).rgb*1.55+texture(b1,v).rgb*.75+texture(b2,v).r
       };
       canvas.addEventListener('pointermove', (e) => { const r = canvas.getBoundingClientRect(); art?.aim((e.clientX - r.left) / r.width * 2 - 1, (e.clientY - r.top) / r.height * 2 - 1, true); const s = under(e); canvas.style.cursor = s ? 'pointer' : ''; point(s); });
       root.addEventListener('pointerleave', () => { art?.aim(0, 0, false); point(null); });
-      canvas.addEventListener('click', (e) => { const s = under(e); if (s) openNote(s.note); });
+      const big = (note) => BrainFull.open({ from: root, toast: ctx.toast, note: key ? note : null });
+      canvas.addEventListener('click', (e) => big(under(e)?.note.path)); ctx.full?.(() => big());
+      const covered = (e) => art?.rest(e.detail); window.addEventListener('torii:full', covered); // no drawing under a full-screen window
 
       let turn = 0;
       async function paint(notes) {
@@ -340,7 +357,7 @@ void main(){vec3 c=texture(img,v).rgb*1.55+texture(b1,v).rgb*.75+texture(b2,v).r
         const mine = ++turn, m = shape(notes), g = await build(m, r, () => alive && mine === turn);
         if (!g || !alive || mine !== turn) return;
         point(null); map = m; geo = g; shown = text; shownWide = r;
-        names.replaceChildren(...map.cells.map(c => h('button', { type: 'button', class: 'brain-name' + (c.i ? '' : ' big'), 'data-i': c.i, onclick: () => openNote(c), onpointerenter: () => point(geo.spots.find(s => s.note === c)), onfocus: (e) => { if (e.currentTarget.matches(':focus-visible')) point(geo.spots.find(s => s.note === c)); }, onblur: () => point(null) }, c.name)));
+        names.replaceChildren(...map.cells.map(c => h('button', { type: 'button', class: 'brain-name' + (c.i ? '' : ' big'), 'data-i': c.i, onclick: () => big(c.path), onpointerenter: () => point(geo.spots.find(s => s.note === c)), onfocus: (e) => { if (e.currentTarget.matches(':focus-visible')) point(geo.spots.find(s => s.note === c)); }, onblur: () => point(null) }, c.name)));
         art.show(geo, r);
       }
       const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`, link = (text, fn) => h('button', { type: 'button', class: 'brain-link', onclick: fn }, text);
@@ -385,7 +402,7 @@ void main(){vec3 c=texture(img,v).rgb*1.55+texture(b1,v).rgb*.75+texture(b2,v).r
         const s = e && e.target === canvas ? under(e) : null;
         return [...(s && key ? [[`Open “${s.note.name}” in Obsidian`, () => openNote(s.note)], null] : []), ...(key ? [['Refresh', run], ['Use another key', () => connect(ctx)], ['Disconnect Obsidian', async () => { await Store.set('brainKey', ''); await Store.set('brain', null); await window.Searches?.clear(); window.dispatchEvent(new Event(CHANGED)); ctx.toast('Obsidian disconnected. Your notes are untouched.'); }, 'danger']] : [['Connect Obsidian', () => connect(ctx)]])];
       });
-      return { destroy() { alive = false; clearTimeout(timer); clearTimeout(sizing); ro.disconnect(); document.removeEventListener('visibilitychange', seen); window.removeEventListener(CHANGED, run); art?.destroy(); } };
+      return { destroy() { alive = false; clearTimeout(timer); clearTimeout(sizing); ro.disconnect(); document.removeEventListener('visibilitychange', seen); window.removeEventListener(CHANGED, run); window.removeEventListener('torii:full', covered); art?.destroy(); } };
     },
   };
   Object.assign(Widgets.brain, { group: 'work', desc: 'Your Obsidian notes as glowing, linked neurons', icon: WI(`<circle cx="12" cy="12" r="3.600" ${F}/><circle cx="12" cy="12" r="3.600"/><path d="M9.300 9.600 5.500 6M14.800 9.800 19 7M12.800 15.500 14.500 20M8.800 13.600 4.500 16"/><circle cx="4.700" cy="5.200" r="1.200" fill="currentColor"/><circle cx="19.800" cy="6.500" r="1.200" fill="currentColor"/><circle cx="14.800" cy="20.800" r="1.200" fill="currentColor"/><circle cx="3.600" cy="16.500" r="1.200" fill="currentColor"/>`) });

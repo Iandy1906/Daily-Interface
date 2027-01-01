@@ -158,7 +158,7 @@
     if (document.hidden || !await keyOf()) { last = null; return; }
     const s = await load(), ask = s.on && s.ask && Date.now() - s.ask.at < DAY ? s.ask : null;
     last = ask;
-    if (ask && !ask.seen && !document.body.classList.contains('editing') && !document.querySelector('.donate-ask, .modal-backdrop.open')) show(ask, toastFn);
+    if (ask && !ask.seen && !document.body.classList.contains('editing') && !document.querySelector('.donate-ask, .modal-backdrop.open, .full-back')) show(ask, toastFn);
     if (s.wait.length && await flush() !== 'ok') timer = setTimeout(look, 60e3); // Obsidian is closed: try again while the hub is in view
   }
   const start = () => (window.requestIdleCallback || ((fn) => setTimeout(fn, 300)))(look, { timeout: 2500 });
