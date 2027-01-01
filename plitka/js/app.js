@@ -2312,6 +2312,12 @@ const STAR_SVG = '<svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.
   }
   const lookBtn = h('button', { class: 'dock-btn', id: 'btn-looks', title: 'Colors', html: '<svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.6 0 2-1 1.5-2.2-.6-1.5.3-2.8 2-2.8H18a3 3 0 0 0 3-3c0-5.500-4-10-9-10z"/><circle cx="7.500" cy="11.500" r="1"/><circle cx="11" cy="7.500" r="1"/><circle cx="16" cy="9" r="1"/></svg>', onclick: (e) => { e.stopPropagation(); openLooks(lookBtn); } });
   document.getElementById('dock').prepend(lookBtn);
+  // a button with words until the phone is connected, then a small icon like the others
+  const syncBtn = h('button', { class: 'dock-btn', id: 'btn-sync', translate: 'no', title: 'Sync with my phone', 'aria-label': 'Sync with my phone', onclick: () => Sync.open() },
+    h('span', { html: '<svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>' }), h('b', {}, 'Sync with my phone'));
+  document.getElementById('dock').prepend(syncBtn);
+  const paintSync = () => document.getElementById('dock').classList.toggle('ask-sync', !Sync.on);
+  window.addEventListener('torii:sync', paintSync);
   function paintSceneButtons() {
     sceneBtn.querySelector('.sb-name').textContent = sceneName(scenes.active);
     dockSceneBtn.hidden = scenes.list.length < 2;
@@ -2541,6 +2547,7 @@ const STAR_SVG = '<svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.
       ['Добавить виджет', () => { setEditing(true); if (editing) document.getElementById('btn-add').click(); }],
       ['Изменить раскладку', () => setEditing(true)],
       ['Настройки', () => openSettings()],
+      ['Sync with my phone', () => Sync.open()],
       ['Phone preview', () => window.open('phone.html', 'phone', 'popup,width=400,height=860')],
       ...(s.on && s.items.length > 1 ? [['Следующий слайд', () => nextSlide()]] : []),
       // раскладки — сразу списком, текущая с галочкой
@@ -2650,6 +2657,11 @@ const STAR_SVG = '<svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.
       requestAnimationFrame(() => card.classList.add('on'));
     }, 2500);
   }
+  // lists and notes shared with the phone (sync.js)
+  Sync.start({
+    lists: () => layout.map(it => ({ type: it.type, data: it.data, body: live.get(it.id)?.body, draw: () => renderWidget(it) })),
+    save: saveLayout,
+  });
   requestAnimationFrame(() => document.body.classList.remove('is-loading'));
   console.info(`[plitka] вкладка готова через ${Math.round(performance.now())} мс`);
   window.__plitka = { grid, get layout() { return layout; }, get layouts() { return layouts; }, get bucket() { return bucket; }, settings: () => settings, setEditing, toast };
