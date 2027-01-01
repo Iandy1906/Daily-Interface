@@ -40,6 +40,9 @@ plitka/
   js/stocks.js         stock cards (bell, bellweek, watchlist, market), Yahoo Finance via optional_host_permissions; css/stocks.css.
                        Days are in the `bellDays` key; plitka/bell-days.json (git-ignored, written by a scheduled task) feeds it, hand edits win.
                        SHUT / EARLY (market holidays) are filled in through 2028
+  phone.html           the hub on a phone: js/phone.js instead of app.js (no grid, no editor), css/phone.css. Reuses the same widgets, looks, pages and stocks.
+                       Works as an ordinary web page; everything is in one key `phone` { look, name, greetings, lang, widgets }, first filled from the hub's data (read only).
+                       Card heights grow with their lists (TALL). Hold = ctx.menu, swipe = next page. Test touch with pointerType 'touch'
   js/app.js            IIFE: настройки, тема, сетка, редактор, модалки, панель, тосты, хоткеи
 tests/e2e.mjs          Playwright-смоук (npm test)
 tests/perf.mjs         замер скорости (npm run perf; --profile — топ функций): открытие с тяжёлой картинкой, долгие задачи, цена ползунка

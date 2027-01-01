@@ -178,11 +178,14 @@ const Stocks = (() => {
       showTip(q, b, p.x ?? r.left + x, p.y ?? r.top + y);
     }
     const leave = () => { if (!on) return; on = null; dot.hidden = line.hidden = true; hideTip(); };
-    hit.addEventListener('pointermove', (e) => {
+    const aim = (e) => {
       if (!geo) return;
       const near = geo.bars.reduce((a, c) => Math.abs(geo.X(c.t) - e.offsetX) < Math.abs(geo.X(a.t) - e.offsetX) ? c : a);
       point({ t: near.t, x: e.clientX, y: e.clientY });
-    });
+    };
+    hit.addEventListener('pointermove', aim);
+    hit.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') aim(e); }); // a finger has no hover
+    hit.addEventListener('pointercancel', leave); // the finger went on to move the page
     hit.addEventListener('pointerleave', leave);
     hit.addEventListener('blur', leave);
     hit.addEventListener('keydown', (e) => {

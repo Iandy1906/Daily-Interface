@@ -2541,6 +2541,7 @@ const STAR_SVG = '<svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.
       ['Добавить виджет', () => { setEditing(true); if (editing) document.getElementById('btn-add').click(); }],
       ['Изменить раскладку', () => setEditing(true)],
       ['Настройки', () => openSettings()],
+      ['Phone preview', () => window.open('phone.html', 'phone', 'popup,width=400,height=860')],
       ...(s.on && s.items.length > 1 ? [['Следующий слайд', () => nextSlide()]] : []),
       // раскладки — сразу списком, текущая с галочкой
       ...(scenes.list.length > 1 ? [null, ...scenes.list.map(sc => [sc.name, () => switchScene(sc.id), sc.id === scenes.active ? 'checked' : ''])] : []),
