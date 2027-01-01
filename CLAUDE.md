@@ -58,6 +58,10 @@ plitka/
                        shape() picks the topics, build() makes the 3D shapes in short turns (no long tasks), drawing() is WebGL2 with its own glow. Bright tips and cells are notes; thin dim branches are decoration
   js/learn.js          searches into Obsidian: a note per day and the "You looked up" card, css/learn.css. Key `searches` = { on, wait, ask } (never in backup or sync). widgets.js calls Searches.add(text, leaving), uses Brain.call/shape.
                        New notes: PUT with If-None-Match: * (412 = the name is taken, take another one); only the day note gets lines (POST). Changes go through navigator.locks, since several hub tabs may be open
+  js/full.js           full-screen windows, css/full.css: Full.open({ label, cls, from, make(box, close) → { destroy, leave?, escape? } }), they stack (Esc goes one back; leave() === false keeps it open).
+                       A card offers one with ctx.full?.(fn) (hub only, the phone's ctx has none): app.js adds the corner button and the click on an empty part. `torii:full` tells cards to stop drawing underneath
+  js/brain-full.js     BrainFull.open({ from, toast, note }): the big map (Brain.drawing: turn/scale/fly/whole) and the note. Own Markdown → DOM nodes, never innerHTML. Reads note+json, saves with If-Match: version (412 = it changed, nothing is written)
+  js/stock-full.js     StockFull.open(ticker, { list, source, from, toast }): one stock, uses Stocks.parts. facts() only states what happened, no advice. Yahoo's chart (2y daily, 5d) and /v1/finance/search (headlines)
   sw.js                the phone page without a signal (network first, then cache); only registered on http(s)
   js/app.js            IIFE: настройки, тема, сетка, редактор, модалки, панель, тосты, хоткеи
 tests/e2e.mjs          Playwright-смоук (npm test)

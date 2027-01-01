@@ -551,6 +551,8 @@ const STAR_SVG = '<svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.
       toast,
       // свои пункты для правого клика по блоку: fn(e) → [пункты] (пусто — в поле ввода будет меню браузера)
       menu: (fn) => { const r = live.get(item.id); if (r) r.menu = fn; },
+      // full screen (full.js): adds the expand button, fn(event) opens the window
+      full: (fn) => { const r = live.get(item.id); if (!r) return; if (!r.full) Full.arm(r.shell, () => r.full); r.full = fn; r.shell.classList.add('can-grow'); },
       // картинка (Blob) → фон вкладки, с «Вернуть» (виджет «Картинка»)
       setBackground: async (blob) => {
         const had = settings.bgImage;
@@ -2560,6 +2562,7 @@ const STAR_SVG = '<svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.
   // ---------- клавиатура ----------
   document.addEventListener('keydown', (e) => {
     const typing = e.target.closest('input, textarea, select, [contenteditable]');
+    if (Full.on() && e.key !== 'Escape') return; // a full-screen card is open
     if (e.key === 'Escape') {
       if (modal.classList.contains('open')) return closeModal();
       if (panel.classList.contains('open')) return closeSettings();
