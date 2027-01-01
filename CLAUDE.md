@@ -36,6 +36,7 @@ plitka/
   js/my-hub.js         owner's own additions (blue glass, Artifact and Web page cards, links in new tabs), css/my-hub.css
   js/looks.js          palettes and the neon look (body.neon, colors --c1..--c4, each card's own --c), the time ring (.hud), edge light near the mouse,
                        "Big with names" links (fitLinks); css/looks.css. settings.look holds the palette id; picker is pickLook/openLooks in app.js
+  js/pages.js          pages instead of scrolling, typing box behind + (todo, habits, watchlist, notes; Pages.attach); css/pages.css
   js/stocks.js         stock cards (bell, bellweek, watchlist, market), Yahoo Finance via optional_host_permissions; css/stocks.css.
                        Days are in the `bellDays` key; plitka/bell-days.json (git-ignored, written by a scheduled task) feeds it, hand edits win.
                        SHUT / EARLY (market holidays) are filled in through 2028

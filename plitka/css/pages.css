@@ -1,0 +1,21 @@
+/* Pages instead of scrolling, and the typing box behind "+" (pages.js) */
+.pg-tools { display: flex; align-items: center; gap: 6px; margin-left: auto; flex: none; }
+.pg-nav { display: flex; align-items: center; gap: 3px; } .pg-nav[hidden], .pg-empty[hidden] { display: none; }
+.pg-num { min-width: 24px; text-align: center; font-size: 12px; font-weight: 600; color: var(--ink-2); font-feature-settings: 'tnum' 1; }
+.pg-btn { box-sizing: border-box; width: 22px; height: 22px; display: grid; place-items: center; padding: 0; border: 1px solid var(--line, rgba(var(--fg), .2)); border-radius: 7px; background: none; color: var(--ink); font: 600 15px/1 'Manrope', sans-serif; cursor: pointer; transition: background .15s, rotate .2s; }
+.pg-btn:hover:not(:disabled) { background: rgba(var(--fg), .15); } .pg-btn:disabled { opacity: .35; cursor: default; } .pg-btn:focus-visible { outline: 2px solid rgb(var(--fg)); }
+.adding .pg-add { rotate: 45deg; }
+
+.pg-root .w-head, .pg-head { display: flex; align-items: center; gap: 8px; flex: none; min-height: 22px; margin-bottom: 7px; } .pg-root .w-head .w-label, .pg-head .w-label { margin: 0; }
+.pg-root .st-head { align-items: center; } .pg-head.bare { display: none; }
+.w-body .pg-root .pg-input { display: none; } .w-body .pg-root.adding .pg-input { display: block; flex: none; margin: 0 0 7px; } .w-body .st.adding .pg-input { margin: 0; }
+.w-body .pg-list { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; align-content: start; } .pg-off { display: none !important; }
+.w-body .hb-grid { grid-template-columns: minmax(108px, 1fr) repeat(7, minmax(10px, var(--dot, 26px))) 2.6em; } .w-body .hb-grid.pg-tight { row-gap: 3px; } .w-body .hb-name { line-height: 17px; } .hb-name .todo-del { height: 17px; }
+.w-body .pg-root:is(.w-todo, .w-habits) { padding-block: clamp(8px, 7cqh, 15px); }
+@container (max-width: 300px) { .w-body .hb-grid { grid-template-columns: minmax(66px, 1fr) repeat(7, minmax(9px, min(var(--dot, 26px), 6.2cqw))) 0; } } .pg-tight .todo-item { padding-block: 2px; } .pg-tight .st-pick { padding-block: 3px; }
+.pg-list .todo-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines, none); overflow: hidden; }
+.pg-list .todo-del { height: 18px; }
+.pg-empty { flex: none; align-self: center; margin: auto; padding: 8px 16px; border: 1px dashed rgba(var(--fg), .35); border-radius: 11px; background: none; color: var(--ink-2); font: 600 13.5px 'Manrope', sans-serif; cursor: pointer; } .pg-empty:hover { color: var(--ink); background: rgba(var(--fg), .08); }
+.pg-root:has(.pg-empty:not([hidden])) .pg-list { flex: 0 0 auto; }
+.pg-text { flex: 1 1 0; min-height: 0; } .w-body .pg-text .notes-text { display: block; box-sizing: border-box; width: 100%; padding-block: 0; overflow: hidden; }
+@container (max-width: 190px) { .pg-num, .pg-btn:disabled { display: none; } .pg-tools { gap: 3px; } .pg-root .w-head { gap: 4px; } }

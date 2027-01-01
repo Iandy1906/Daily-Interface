@@ -406,7 +406,8 @@ const Stocks = (() => {
       const EVERY = 30000;
       // saved data and backups are not trusted: keep only real tickers
       data.items = (Array.isArray(data.items) ? data.items : []).filter(x => TICKER.test(x?.t)).slice(0, 20).map(x => ({ t: x.t, n: String(x.n || '').slice(0, 60) }));
-      let detail = null;
+      let detail = null, pages = null, box = null;
+      const tall = () => body.clientHeight >= 420; // room for the chart above the list; shorter cards open it in a window
       const close = () => { detail?.destroy(); detail = null; };
       const remove = (t) => {
         const i = data.items.findIndex(x => x.t === t);
@@ -415,7 +416,8 @@ const Stocks = (() => {
         if (data.open === t) data.open = null;
         ctx.save(); c.tick();
       };
-      const c = card(body, ctx, EVERY, (box) => {
+      const c = card(body, ctx, EVERY, (el) => {
+        box = el;
         const rows = h('div', { class: 'st-list' }), big = h('div', { class: 'st-big' });
         const input = h('input', { type: 'text', class: 'st-input', placeholder: 'Add a ticker and press Enter', 'aria-label': 'Add a ticker', maxlength: 11, autocomplete: 'off', spellcheck: 'false' });
         input.addEventListener('keydown', async (e) => {
@@ -430,18 +432,21 @@ const Stocks = (() => {
           try { const q = await quote(t); data.items.push({ t, n: q.name }); input.value = ''; ctx.save(); c.tick(); } catch (err) { ctx.toast(err.code === 'unknown' ? `No stock called ${t}` : say(err)); }
           input.disabled = false; input.focus();
         });
-        box.replaceChildren(h('div', { class: 'st-head' }, h('b', {}, 'My watchlist')), big, rows, input);
+        const head = h('div', { class: 'st-head' }, h('b', {}, 'My watchlist'));
+        box.replaceChildren(head, big, rows, input);
+        pages = Pages.attach({ id: ctx.id, root: box, head, list: rows, input, add: 'Add a ticker', rows: () => [...rows.querySelectorAll('.st-item')].map(e => [e]) });
         return async () => {
           if (!data.items.length) { close(); big.replaceChildren(); return void rows.replaceChildren(h('div', { class: 'w-muted' }, 'Stocks you add show up here.')); }
-          if (detail?.t !== data.open) { close(); big.replaceChildren(); if (data.open) { detail = Object.assign(panel({ t: data.open }, null, EVERY), { t: data.open }); big.append(detail.el); } }
+          const open = tall() ? data.open : null;
+          if ((detail?.t || null) !== open) { close(); big.replaceChildren(); if (open) { detail = Object.assign(panel({ t: open }, null, EVERY), { t: open }); big.append(detail.el); } }
           let got = {}, err = null;
           try { got = await many(data.items.map(x => x.t), EVERY - 1000); } catch (e) { err = e; }
           // a redraw must not take the keyboard focus away
           const f = document.activeElement?.closest?.('.st-item')?.dataset.t;
           rows.replaceChildren(...data.items.map(({ t, n }) => {
             const q = got[t], v = change(q?.price, q?.prev);
-            return h('div', { class: 'st-item' + (data.open === t ? ' on' : ''), 'data-t': t, translate: 'no' },
-              h('button', { type: 'button', class: 'st-pick', 'aria-expanded': String(data.open === t), onclick: () => { data.open = data.open === t ? null : t; ctx.save(); c.tick(); } },
+            return h('div', { class: 'st-item' + (open === t ? ' on' : ''), 'data-t': t, translate: 'no' },
+              h('button', { type: 'button', class: 'st-pick', 'aria-expanded': String(open === t), onclick: (e) => { if (!tall()) return openBig(t, box, () => remove(t), { from: 'watchlist', at: e.currentTarget }); data.open = data.open === t ? null : t; ctx.save(); c.tick(); } },
                 h('span', { class: 'st-who' }, h('strong', {}, t), h('small', {}, n)), q ? spark(q.line, v >= 0) : null, h('span', { class: 'st-num' }, h('b', {}, q ? '$' + money(q.price) : '—'), pct(v))),
               h('button', { type: 'button', class: 'st-x', title: `Remove ${t}`, 'aria-label': `Remove ${t}`, onclick: () => remove(t) }, '×'));
           }));
@@ -451,7 +456,7 @@ const Stocks = (() => {
         };
       });
       ctx.menu((e) => { const t = e.target.closest('.st-item')?.dataset.t; return t ? [[`Remove ${t}`, () => remove(t), 'danger'], ['Refresh now', c.tick]] : [['Refresh now', c.tick]]; });
-      return { destroy() { close(); c.destroy(); } };
+      return { destroy() { close(); pages?.destroy(); if (closeBig?.anchor === box) closeBig(); c.destroy(); } };
     },
   };
 
@@ -465,15 +470,15 @@ const Stocks = (() => {
 
   let closeBig = null;
   // a large chart next to the tile, with everything the other stock cards show
-  function openBig(t, anchor, onRemove) {
+  function openBig(t, anchor, onRemove, { from = 'strip', at = anchor } = {}) {
     const same = closeBig?.t === t;
     closeBig?.();
     if (same) return;
     const p = panel({ t }, null, 15000);
     const el = h('div', { class: 'st-pop', role: 'dialog', 'aria-label': `${label(t)} chart`, tabindex: '-1' }, p.el,
-      h('button', { type: 'button', class: 'st-btn', onclick: () => { closeBig(); onRemove(); } }, 'Remove from strip'));
+      h('button', { type: 'button', class: 'st-btn', onclick: () => { closeBig(); onRemove(); } }, `Remove from ${from}`));
     document.body.append(el);
-    const r = anchor.getBoundingClientRect(), W = el.offsetWidth, H = el.offsetHeight;
+    const r = at.getBoundingClientRect(), W = el.offsetWidth, H = el.offsetHeight;
     el.style.left = Math.max(8, Math.min(innerWidth - W - 8, r.left + r.width / 2 - W / 2)) + 'px';
     el.style.top = (r.bottom + 10 + H < innerHeight ? r.bottom + 10 : Math.max(8, r.top - H - 10)) + 'px';
     el.focus({ preventScroll: true });
@@ -549,7 +554,10 @@ const Stocks = (() => {
       const c = card(body, ctx, 30000, (box) => {
         box.classList.add('st-strip');
         const when = h('div', { class: 'st-tx' }), grid = h('div', { class: 'st-cells' });
-        const last = h('div', { class: 'st-cell st-when' }, when, h('button', { type: 'button', class: 'st-add', title: 'Add stocks or ETFs', 'aria-label': 'Add stocks or ETFs', onclick: () => edit(false) }, '+'));
+        let page = 0, pages = 1;
+        const go = (d) => { if (pages > 1) { page = (page + d + pages) % pages; fit(); } };
+        const turn = h('button', { type: 'button', class: 'st-add st-turn', title: 'Next page', onclick: () => go(1) });
+        const last = h('div', { class: 'st-cell st-when' }, when, h('button', { type: 'button', class: 'st-add', title: 'Add stocks or ETFs', 'aria-label': 'Add stocks or ETFs', onclick: () => edit(false) }, '+'), turn);
         const left = (ms) => { const m = Math.max(1, Math.ceil(ms / MIN)), hh = Math.floor(m / 60), d = Math.floor(hh / 24); return d ? `${d} d ${hh % 24} h` : hh ? `${hh} h ${m % 60} m` : `${m} min`; };
         const paint = () => {
           const p = phase(), soon = p.next - Date.now() < 18 * 60 * MIN;
@@ -557,11 +565,13 @@ const Stocks = (() => {
             h('span', { class: 'st-row' }, h('b', {}, `${soon ? '' : new Date(p.next).toLocaleDateString(I18N.locale(), { weekday: 'short' }) + ' '}${fmtTime(p.next)}`)));
         };
         // any size and shape: tries every number of columns and both forms (chart beside or under the numbers) and keeps the best.
-        // Too small for all of them: readable tiles, and the card scrolls
+        // Too small for all of them: pages of readable tiles, the clock stays on each page
         function fit() {
           const cs = getComputedStyle(box), W = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), H = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
           if (!grid.isConnected || W < 20 || H < 10) return;
-          const cells = [...grid.children], n = cells.length, G = 6;
+          let cells = [...grid.children];
+          const n = cells.length, G = 6;
+          for (const e of cells) e.classList.remove('pg-off');
           grid.classList.add('measure');
           const em = Math.max(...tiles.map(x => x.text.offsetWidth), when.offsetWidth + 24) / 20; // widest text
           grid.classList.remove('measure');
@@ -575,18 +585,28 @@ const Stocks = (() => {
               if (!best || score > best.score) best = { rows, f, form, score };
             }
           }
-          grid.classList.toggle('over', !best); grid.classList.remove('row');
+          grid.classList.toggle('over', !best); pages = 1;
           if (!best) {
-            const f = 11, one = H < 2 * (2.5 * f + 6) + G, need = em * f + 14 + (one ? 56 : 34), cols = one ? n : Math.max(1, Math.floor((W + G) / (need + G)));
-            best = { rows: Math.ceil(n / cols), f, form: one || W >= need ? 'side' : 'text' };
-            grid.classList.toggle('row', one); grid.style.setProperty('--need', Math.ceil(need) + 'px');
+            const f = Math.max(9.5, Math.min(11, (W - 16) / em)), tw = em * f + 14, rows = Math.max(1, Math.floor((H + G) / (2.5 * f + 6 + G)));
+            const wide = Math.max(rows < 2 ? Math.min(2, Math.floor((W + G) / (tw + G))) : 1, Math.floor((W + G) / (tw + 34 + G)));
+            // charts stay unless that means flipping through many pages
+            let cols = (n - 1) / Math.max(1, rows * wide - 1) > 4 ? Math.max(wide, Math.floor((W + G) / (tw + G))) : wide;
+            if (cols > 2 && (W - G * (cols - 1)) / cols < 116) cols--; // the clock needs its place
+            const room = Math.max(1, rows * cols - 1);
+            pages = Math.ceil((n - 1) / room); page = Math.min(page, pages - 1);
+            const shown = tiles.slice(page * room, page * room + room).map(x => x.el), alone = rows * cols < 2; // a card for one tile has no place for the clock
+            cells.forEach(e => e.classList.toggle('pg-off', e !== last && !shown.includes(e)));
+            cells = [...shown, last];
+            last.classList.toggle('slim', (W - G * (cols - 1)) / cols < tw + 72); last.classList.toggle('bare', (W - G * (cols - 1)) / cols < 116); last.classList.toggle('mini', alone);
+            best = { rows: alone ? 1 : Math.min(rows, Math.ceil(cells.length / cols)), f, form: (W - G * (cols - 1)) / cols >= tw + 34 ? 'side' : 'text' };
           }
           grid.dataset.form = best.form; grid.style.fontSize = best.f + 'px';
+          if (pages < 2) last.classList.remove('slim', 'mini', 'bare');
+          turn.hidden = pages < 2; turn.textContent = last.classList.contains('slim') ? '›' : `${page + 1}/${pages} ›`; turn.title = `Page ${page + 1} of ${pages}. Show the next one`;
           Looks.spread(cells, best.rows);
           grid.style.setProperty('--rows', best.rows);
         }
-        // a one-row strip that scrolls sideways follows a normal mouse wheel too
-        box.addEventListener('wheel', (e) => { if (grid.classList.contains('row') && !e.deltaX) box.scrollLeft += e.deltaY; }, { passive: true });
+        Pages.wheel(box, go);
         box.replaceChildren(grid);
         ro = new ResizeObserver(fit); ro.observe(box);
         document.fonts?.ready.then(fit);
