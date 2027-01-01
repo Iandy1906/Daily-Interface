@@ -34,6 +34,8 @@ plitka/
   js/liquid.js         Liquid: «жидкое стекло» — карта преломления под размер блока, SVG-фильтр в backdrop-filter (Chrome)
   js/mesh.js           Mesh: живой фон на WebGL1 (create/random/cssPreview/lumAt), без библиотек
   js/my-hub.js         owner's own additions (blue glass, Artifact and Web page cards, links in new tabs), css/my-hub.css
+  js/looks.js          palettes and the neon look (body.neon, colors --c1..--c4, each card's own --c), the time ring (.hud), edge light near the mouse,
+                       "Big with names" links (fitLinks); css/looks.css. settings.look holds the palette id; picker is pickLook/openLooks in app.js
   js/stocks.js         stock cards (bell, bellweek, watchlist, market), Yahoo Finance via optional_host_permissions; css/stocks.css.
                        Days are in the `bellDays` key; plitka/bell-days.json (git-ignored, written by a scheduled task) feeds it, hand edits win.
                        SHUT / EARLY (market holidays) are filled in through 2028

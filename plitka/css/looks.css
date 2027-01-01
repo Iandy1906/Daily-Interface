@@ -1,0 +1,93 @@
+/* Looks: dark neon glass. Everything here works only with body.neon (the "Soft glass" look turns it off).
+   --c1…--c4 and --base come from looks.js; each card takes one of the four as --c */
+body { --c1: #4c9dff; --c2: #22e4ff; --c3: #9a85ff; --c4: #37f0b8; --base: 5, 12, 36; }
+.w { --c: var(--c1); }
+.w:is([data-type="weather"], [data-type="watchlist"], [data-type="notes"], [data-type="rates"]) { --c: var(--c2); }
+.w:is([data-type="links"], [data-type="bellweek"], [data-type="habits"], [data-type="webpage"], [data-type="topsites"]) { --c: var(--c3); }
+.w:is([data-type="todo"], [data-type="market"], [data-type="pomodoro"], [data-type="countdown"]) { --c: var(--c4); }
+body.neon .w .w-body { --accent: var(--c); }
+
+/* glass: deep color, lit from the top left corner, glow around it */
+body.neon .w.glass:not([data-type="search"]):not(.ink-dark) {
+  border-color: transparent;
+  box-shadow: inset 0 0 44px color-mix(in srgb, var(--c) 9%, transparent), 0 0 42px -14px color-mix(in srgb, var(--c) 60%, transparent), 0 30px 50px -18px rgba(0, 0, 8, .8);
+}
+body.neon .w.glass:not([data-type="search"]):not(.ink-dark):not(.tinted) {
+  background: radial-gradient(110% 120% at 0% 0%, color-mix(in srgb, var(--c) 24%, transparent), transparent 58%), radial-gradient(70% 80% at 100% 100%, color-mix(in srgb, var(--c) 11%, transparent), transparent 70%),
+    linear-gradient(165deg, rgba(var(--base), calc(var(--glass-alpha) + .34)), rgba(var(--base), calc(var(--glass-alpha) + .52)));
+}
+/* glowing bars on the edge, and the soft light under the mouse */
+body.neon .w.glass:not([data-type="search"])::before {
+  opacity: 1; z-index: 2;
+  background: linear-gradient(90deg, var(--c), transparent) 26px 0 / 84px 2.5px no-repeat, linear-gradient(270deg, var(--c), transparent) calc(100% - 26px) 100% / 46px 2.5px no-repeat,
+    radial-gradient(300px circle at var(--px, -400px) var(--py, -400px), color-mix(in srgb, var(--c) 15%, transparent), transparent);
+}
+/* the rim: bright in two corners, and it lights up near the mouse */
+body.neon .w.glass:not([data-type="search"])::after {
+  content: ''; position: absolute; inset: -1px; border-radius: inherit; padding: 1.5px; pointer-events: none; z-index: 2;
+  background: radial-gradient(260px circle at var(--px, -400px) var(--py, -400px), #fff, var(--c) 35%, transparent),
+    linear-gradient(135deg, color-mix(in srgb, var(--c) 95%, #fff), color-mix(in srgb, var(--c) 20%, transparent) 32%, color-mix(in srgb, var(--c) 14%, transparent) 66%, color-mix(in srgb, var(--c) 80%, transparent));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: nx-on .9s var(--ease) backwards;
+}
+@keyframes nx-on { 0% { opacity: 0; } 25% { opacity: 1; filter: brightness(3) drop-shadow(0 0 10px var(--c)); } 45% { opacity: .35; } 100% { opacity: 1; } }
+.grid-stack-item:nth-child(3n+2) .w::after { animation-delay: .09s !important; } .grid-stack-item:nth-child(3n) .w::after { animation-delay: .18s !important; }
+
+/* ring behind the cards */
+.hud { position: absolute; left: 50%; top: 50%; width: 103vmin; aspect-ratio: 1; translate: -50% -50%; --day: 0; --hour: 0; --min: 0; }
+.hud[hidden] { display: none; }
+.hud svg { width: 100%; height: 100%; stroke: none; stroke-linecap: butt; overflow: visible; }
+.hud .rail { stroke: rgba(255, 255, 255, .08); stroke-width: 5; } .hud .arc { stroke-width: 5; stroke-linecap: round; }
+.hud .day { stroke: var(--c1); stroke-dasharray: var(--day) 100; } .hud .hour { stroke: var(--c2); stroke-dasharray: var(--hour) 100; } .hud .min { stroke: var(--c3); stroke-dasharray: var(--min) 100; }
+.hud .day { filter: drop-shadow(0 0 9px var(--c1)); } .hud .hour { filter: drop-shadow(0 0 9px var(--c2)); } .hud .min { filter: drop-shadow(0 0 9px var(--c3)); }
+.hud .arc { opacity: .9; } .hud .tk { stroke: color-mix(in srgb, var(--c1) 60%, #fff); stroke-width: 1.5; opacity: .32; } .hud .tk.big { stroke-width: 3; opacity: .6; }
+.hud .dash { stroke: var(--c2); stroke-width: 1.5; stroke-dasharray: 3 11; opacity: .45; } .hud .hand { fill: #fff; }
+body.has-image .hud { opacity: .45; }
+
+/* the ring fades out behind a clock without glass */
+body.neon .w[data-type="clock"]:not(.glass)::before { content: ''; position: absolute; inset: -6% 12%; pointer-events: none; background: radial-gradient(closest-side, rgba(var(--base), .88) 30%, rgba(var(--base), .62) 58%, rgba(var(--base), .22) 82%, transparent); }
+
+/* wide, glowing digits */
+body.neon .clock-time { font-family: var(--nx-font, 'Unbounded', 'Manrope', sans-serif); font-size: min(50cqh, 18.5cqw); font-weight: 300; letter-spacing: -.05em; line-height: 1.05;
+  background-image: linear-gradient(180deg, rgb(var(--fg)) 35%, color-mix(in srgb, var(--c) 75%, rgb(var(--fg)))); filter: drop-shadow(0 0 22px color-mix(in srgb, var(--c) 60%, transparent)); }
+body.neon .st-px { font-family: 'Unbounded', 'Manrope', sans-serif; font-weight: 400; font-size: 19px; letter-spacing: -.03em; }
+body.neon .ink-dark .clock-time { filter: none; }
+
+/* search bar */
+body.neon .w.glass[data-type="search"]:not(.ink-dark) .w-search {
+  background: linear-gradient(100deg, color-mix(in srgb, var(--c) 24%, rgba(var(--base), .6)), rgba(var(--base), .62) 55%); border-color: color-mix(in srgb, var(--c) 60%, transparent);
+  box-shadow: inset 0 0 20px color-mix(in srgb, var(--c) 13%, transparent), 0 0 30px -10px var(--c);
+}
+
+/* stock charts: neon line with light under it. --ln is never red or green */
+.w { --ln: var(--ln1, var(--c)); } .w[data-type="bellweek"] { --ln: var(--ln2, var(--c)); }
+body.neon .st-pic .ln { stroke: color-mix(in srgb, var(--ln) 72%, #fff); stroke-width: 2; filter: drop-shadow(0 0 5px var(--ln)); }
+.st-pic .area { stroke: none; } .st-pic stop { stop-color: var(--ln); } .st-pic stop + stop { stop-opacity: 0; }
+body:not(.neon) .st-pic .area, .ink-dark .st-pic .area { display: none; }
+body.neon .st-pic .vol { stroke: color-mix(in srgb, var(--ln) 55%, transparent); }
+body.neon .st-spark polyline { filter: drop-shadow(0 0 3px currentColor); } .st-spark.up { color: var(--st-up); } .st-spark.dn { color: var(--st-dn); }
+body.neon .ink-dark .st-pic .ln { stroke: rgb(var(--fg)); filter: none; }
+
+/* links: big icon with its name */
+.w-body .w-links.w-links.style-cards { display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); grid-auto-columns: auto; grid-auto-flow: row; grid-auto-rows: minmax(calc(var(--ico, 34px) + 10px), 1fr); align-content: stretch; gap: 8px; padding: 10px; }
+.w-body .w-links.w-links.style-cards .link {
+  position: relative; flex-direction: row; justify-content: flex-start; justify-self: stretch; gap: 12px; padding: 4px 9px; border-radius: min(calc(var(--radius) * .75), 18px); color: var(--ink);
+  background: linear-gradient(120deg, color-mix(in srgb, var(--brand) 26%, transparent), rgba(var(--fg), .05) 70%); border: 1px solid color-mix(in srgb, var(--brand) 34%, rgba(var(--fg), .12));
+  transition: background .2s, border-color .2s, box-shadow .2s, transform .25s var(--ease);
+}
+.w-body .w-links.w-links.style-cards.under .link { flex-direction: column; justify-content: center; gap: 5px; padding: 4px; }
+.w-body .w-links.w-links.style-cards .link-ico { flex: none; width: var(--ico, 34px); height: var(--ico, 34px); aspect-ratio: 1; }
+.w-body .w-links.style-cards:not(.icons-big) .link-ico img { width: 64%; height: 64%; }
+.w-body .w-links.w-links.style-cards .link-title { display: block; font-size: var(--f, 14px); font-weight: 700; line-height: 1.25; letter-spacing: -.01em; }
+.w-body .w-links.style-cards .link:is(:hover, :focus-visible) { transform: translateY(-2px); border-color: color-mix(in srgb, var(--brand) 85%, #fff); box-shadow: 0 0 24px -6px var(--brand); }
+
+.w-body .w-links.w-links.style-cards.tight .link { gap: 7px; padding: 3px 7px; } .w-body .w-links.w-links.style-cards.tight.under .link { gap: 2px; padding: 2px; }
+.w-body .w-links.w-links.style-cards.bare .link { justify-content: center; padding: 2px; } .w-body .w-links.w-links.style-cards.bare .link-title { display: none; }
+
+/* palette menu */
+.look-menu { width: 262px; }
+.look-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 10px; border: 1px solid transparent; border-radius: 12px; background: none; color: #f4f4f5; font: 600 14px 'Manrope', sans-serif; text-align: left; cursor: pointer; }
+.look-item:is(:hover, :focus-visible) { background: rgba(255, 255, 255, .09); outline: none; } .look-item[aria-checked="true"] { background: rgba(255, 255, 255, .13); border-color: rgba(255, 255, 255, .28); }
+.look-dots { display: flex; } .look-dots i { width: 22px; height: 22px; margin-right: -6px; border-radius: 50%; border: 2px solid #1b1b1d; }
+@media (prefers-reduced-motion: reduce) { body.neon .w::after { animation: none !important; } }
+body.no-motion .w::after { animation: none !important; }

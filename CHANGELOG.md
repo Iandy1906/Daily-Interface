@@ -4,6 +4,12 @@
 Минор — заметный этап (новая большая возможность или пачка), патч — только починки, мажор — крупный перелом (несовместимые данные, полная переделка).
 Версия живёт в `plitka/manifest.json` (её видно в панели настроек) и `package.json`.
 
+## 1.2.0 — neon look and palettes
+- New look: dark glass with lit edges that brighten near the mouse, a color for each kind of card, wide glowing digits, and a large ring behind the cards that shows the real time (outer arc the day, middle the hour, inner the minute).
+- Colors button next to the pencil: Reactor, Aurora, Nebula, Blue fire, Redline, Stealth, and Soft glass (the look before this version). Each layout keeps its own. Your own picture stays as the background.
+- Links: "Big with names" style. Picks the biggest icons that fit the card, with the name beside or under each one.
+- Stock charts glow, and their line is never red or green, since those mean down and up.
+
 ## 1.1.0 — stock cards
 - Opening Bell: your morning stocks with live price, chart, volume and the high and low from before the bell. Point at the chart for details. The stock lights up for ten minutes when it crosses one of those levels.
 - Past Opening Bells (one week), My watchlist, and a market strip with the next bell. "+ Stocks" in the list of layouts makes a page with all four. The market strip can be any size or shape: it rearranges itself and keeps every number.

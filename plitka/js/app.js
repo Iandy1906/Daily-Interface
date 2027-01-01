@@ -63,7 +63,8 @@ const STAR_SVG = '<svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.
     name: '',
     bgImage: null,
     bgDim: 0.35,
-    accent: ACCENTS[0],
+    look: Looks.LIST[0].id, // palette and card style (looks.js)
+    accent: Looks.LIST[0].c[0],
     glassBlur: 22,
     glassAlpha: 0.08,
     glassKind: 'glass', // подложка по умолчанию: обычное стекло или «жидкое» (преломление по краям, как в iOS)
@@ -73,7 +74,7 @@ const STAR_SVG = '<svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.
     motion: true,
     mesh: DEFAULT_MESH,
     photo: DEFAULT_PHOTO,
-    fx: Mesh.FX_DEFAULTS,
+    fx: Looks.FX,
     tab: { title: 'Torii', icon: 'logo', emoji: '🌙', letter: 'T', image: null }, // по умолчанию вкладка — как приложение: название и иконка Torii
     text: { font: 'manrope', shadow: 'none' },
     slides: { on: false, items: [], every: 'tab', order: 'seq', idx: -1, at: 0 },
@@ -186,6 +187,8 @@ const STAR_SVG = '<svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.
       else if (k === 'greetings') s.greetings = Array.isArray(v) ? v.filter(g => g && typeof g.text === 'string').slice(0, 5).map(g => ({ text: g.text.slice(0, 80), when: DAY_PARTS.some(([p]) => p === g.when) ? g.when : 'any' })) : [];
       else if (typeof v === typeof DEFAULT_SETTINGS[k] && (typeof v !== 'number' || Number.isFinite(v))) s[k] = v;
     }
+    if (!Looks.get(s.look)) s.look = DEFAULT_SETTINGS.look;
+    if (!('look' in raw)) Looks.upgrade(s, fromPreset);
     // старый CSS-фон → та же палитра на меше
     const legacy = Mesh.PRESETS.find(p => p.id === LEGACY_BG[raw.bg]);
     if (legacy) s.mesh = fromPreset(legacy);
@@ -329,6 +332,7 @@ const STAR_SVG = '<svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.
     document.documentElement.style.setProperty(k, v);
   }
   function applyTheme() {
+    Looks.apply(settings.look, settings.motion);
     setVar('--accent', settings.accent);
     setVar('--glass-blur', settings.glassBlur + 'px');
     setVar('--glass-alpha', settings.glassAlpha);
@@ -2270,6 +2274,44 @@ const STAR_SVG = '<svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.
   document.getElementById('editbar').insertBefore(sceneBtn, document.querySelector('#editbar .add-wrap'));
   const dockSceneBtn = h('button', { class: 'dock-btn', id: 'btn-scenes', title: 'Раскладки (Alt+1…9)', html: SCENES_SVG, onclick: (e) => { e.stopPropagation(); openScenes(dockSceneBtn); } });
   document.getElementById('dock').prepend(dockSceneBtn);
+  // palettes: a menu above the dock button. Changes the colors of everything; your own picture stays as the background
+  function pickLook(l) {
+    settings.look = l.id;
+    settings.accent = l.c[0];
+    settings.fx = { ...(l.base ? Looks.FX : Mesh.FX_DEFAULTS) };
+    if (!settings.bgImage) settings.mesh = { ...DEFAULT_MESH, ...fromPreset(Mesh.PRESETS.find(p => p.id === Looks.presetId(l))) };
+    applyTheme();
+    saveSettings();
+    if (panel.classList.contains('open')) renderSettings();
+  }
+  let closeLooks = null;
+  function openLooks(anchor) {
+    if (closeLooks) return closeLooks();
+    const pop = h('div', { class: 'scene-menu look-menu', role: 'menu' });
+    const paint = (focus) => {
+      pop.replaceChildren(h('div', { class: 'sm-title' }, 'Colors'), ...Looks.LIST.map(l => h('button', { type: 'button', class: 'look-item', role: 'menuitemradio', 'aria-checked': String(l.id === settings.look),
+        'data-look': l.id, onclick: () => { pickLook(l); paint(l.id); } }, h('span', { class: 'look-dots' }, l.c.map(c => h('i', { style: `background:${c}` }))), l.title)));
+      if (focus) pop.querySelector(`[data-look="${focus}"]`).focus();
+    };
+    document.body.append(pop);
+    paint();
+    const r = anchor.getBoundingClientRect();
+    pop.style.left = Math.min(Math.max(8, r.left + r.width / 2 - pop.offsetWidth / 2), innerWidth - pop.offsetWidth - 8) + 'px';
+    pop.style.top = Math.max(8, r.top - pop.offsetHeight - 10) + 'px';
+    requestAnimationFrame(() => pop.classList.add('open'));
+    const onDown = (e) => { if (!pop.contains(e.target) && !anchor.contains(e.target)) closeLooks(); };
+    const onKey = (e) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); closeLooks(); anchor.focus(); } };
+    document.addEventListener('mousedown', onDown, true);
+    window.addEventListener('keydown', onKey, true);
+    closeLooks = () => {
+      pop.remove();
+      document.removeEventListener('mousedown', onDown, true);
+      window.removeEventListener('keydown', onKey, true);
+      closeLooks = null;
+    };
+  }
+  const lookBtn = h('button', { class: 'dock-btn', id: 'btn-looks', title: 'Colors', html: '<svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.6 0 2-1 1.5-2.2-.6-1.5.3-2.8 2-2.8H18a3 3 0 0 0 3-3c0-5.500-4-10-9-10z"/><circle cx="7.500" cy="11.500" r="1"/><circle cx="11" cy="7.500" r="1"/><circle cx="16" cy="9" r="1"/></svg>', onclick: (e) => { e.stopPropagation(); openLooks(lookBtn); } });
+  document.getElementById('dock').prepend(lookBtn);
   function paintSceneButtons() {
     sceneBtn.querySelector('.sb-name').textContent = sceneName(scenes.active);
     dockSceneBtn.hidden = scenes.list.length < 2;

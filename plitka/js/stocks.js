@@ -128,7 +128,9 @@ const Stocks = (() => {
     tip.style.left = Math.max(8, x + 18 + w > innerWidth - 8 ? x - 18 - w : x + 18) + 'px';
     tip.style.top = Math.min(innerHeight - hh - 8, Math.max(8, y - hh / 2)) + 'px';
   }
+  let charts = 0;
   function chart() {
+    const gid = 'st-g' + ++charts;
     const pic = h('div', { class: 'st-pic' }), dot = h('i', { class: 'st-dot', hidden: true }), line = h('i', { class: 'st-cross', hidden: true });
     const hit = h('div', { class: 'st-hit', tabindex: '0', role: 'img' });
     const el = h('div', { class: 'st-chart' }, pic, line, dot, hit);
@@ -154,6 +156,8 @@ const Stocks = (() => {
       pic.innerHTML = `<svg width="${W}" height="${H}" aria-hidden="true"><rect class="pre" x="0" y="0" width="${n(X(q.bell))}" height="${H}"/>` +
         (VH ? `<path class="vol" d="${bars.filter(b => b.v).map(b => `M${n(X(b.t))} ${H}v${n(-Math.max(1, Math.min(1, b.v / vm) * VH))}`).join('')}" stroke-width="${n(bw)}"/>` : '') +
         lv.map(([k, v], i) => `<path class="lvl" d="M0 ${n(Y(v))}H${PW}"/>${R ? `<text x="${PW + 6}" y="${n(ys[i] + 4)}">${k} ${money(v)}</text>` : ''}`).join('') +
+        `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-opacity=".42"/><stop offset="1"/></linearGradient></defs>` +
+        `<polygon class="area" fill="url(#${gid})" points="${n(X(bars[0].t))},${H} ${bars.map(b => `${n(X(b.t))},${n(Y(b.c))}`).join(' ')} ${n(X(bars.at(-1).t))},${H}"/>` +
         `<polyline class="ln" points="${bars.map(b => `${n(X(b.t))},${n(Y(b.c))}`).join(' ')}"/></svg>`;
       geo = { X, Y, bars };
       hit.setAttribute('aria-label', `${q.t} price chart. Use the left and right arrow keys for details.`);
