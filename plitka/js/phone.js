@@ -6,6 +6,7 @@
   const SCREENS = {
     today: ['Today', ['clock', 'weather', 'habits', 'todo', 'links'], '<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>'],
     stocks: ['Stocks', ['market', 'bell', 'watchlist', 'bellweek'], '<path d="M4 4v16h16M8 15l3.500-4 3 2.500L20 7"/>'],
+    body: ['Body', ['muscles'], '<circle cx="12" cy="4.500" r="2.500"/><path d="M19.500 15.500L16 9H8l-3.500 6.500M8 21.500L9 15 8 9M16 21.500L15 15l1-6M9 15h6"/>'],
     orb: ['Prompt', ['orb'], '<circle cx="12" cy="12" r="8.500"/><ellipse cx="12" cy="12" rx="8.500" ry="3.200" transform="rotate(-28 12 12)"/><circle cx="12" cy="12" r="1"/>'],
     notes: ['Notes', ['notes'], '<path d="M6 3h9l4 4v14H6zM9.500 11h6M9.500 14.500h6M9.500 18h4"/>'],
     colors: ['Settings', [], '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>'],
@@ -151,7 +152,7 @@
         note.textContent = Sync.when();
         let sure = false;
         const end = h('button', { type: 'button', class: 'pill', onclick: async () => { if (!sure) { sure = true; end.textContent = 'Disconnect? Your lists stay here'; return; } await Sync.stop(false); } }, 'Disconnect this phone');
-        return box.replaceChildren(h('b', {}, 'Synced with my Mac'), h('p', {}, 'Tasks, habits, notes, links and stocks are the same on both. Colors stay separate.'), note, end);
+        return box.replaceChildren(h('b', {}, 'Synced with my Mac'), h('p', {}, 'Tasks, habits, workouts, notes, links and stocks are the same on both. Colors stay separate.'), note, end);
       }
       const input = h('input', { type: 'text', class: 'sync-input', placeholder: 'XXXX-XXXX-XXXX-XXXX-XXXX', 'aria-label': 'Code from your Mac', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', enterkeyhint: 'done' });
       const go = h('button', { type: 'submit', class: 'pill pill-accent' }, 'Connect');
@@ -187,7 +188,7 @@
         h('p', {}, 'Slide along a stock chart to read its prices.'),
         h('p', {}, 'Swipe a list sideways when it has more than one page.')),
       ...(Store.hasChrome && !Sync.on ? [h('div', { class: 'ph-panel ph-tips' }, h('b', {}, 'Not synced yet'),
-        h('p', {}, 'This page has its own copy of your tasks, habits, notes, links and stock lists. Changes here do not reach your hub.'),
+        h('p', {}, 'This page has its own copy of your tasks, habits, workouts, notes, links and stock lists. Changes here do not reach your hub.'),
         h('button', { type: 'button', class: 'pill', onclick: async () => {
           const was = state;
           state = clean(await fromHub()); save(); paintLook(); show('colors');
@@ -223,7 +224,7 @@
   function openMenu(target, x, y) {
     const rec = cardAt(target);
     // text fields keep the phone's own menu (paste, select); a large chart is for sliding along
-    if (!rec || target.closest('input, textarea, .st-stock .st-hit, .orb-ball')) return false;
+    if (!rec || target.closest('input, textarea, .st-stock .st-hit, .orb-ball, .mu-stage')) return false;
     const items = menuOf(rec, target);
     if (!items.length) return false;
     popMenu(x, y, items);
@@ -242,7 +243,7 @@
     drop();
     if (!s?.t || held) return;
     const dx = e.clientX - s.x, dy = e.clientY - s.y;
-    if (Math.abs(dx) < 45 || Math.abs(dx) < Math.abs(dy) * 1.6 || s.t.closest('.st-hit, input, textarea')) return;
+    if (Math.abs(dx) < 45 || Math.abs(dx) < Math.abs(dy) * 1.6 || s.t.closest('.st-hit, .mu-stage, input, textarea')) return;
     const btns = cardAt(s.t)?.body.querySelectorAll('.pg-nav:not([hidden]) .pg-btn');
     if (btns?.length) { btns[dx < 0 ? 1 : 0].click(); held = true; setTimeout(() => { held = false; }, 50); }
   });

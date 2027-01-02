@@ -4,6 +4,13 @@
 Минор — заметный этап (новая большая возможность или пачка), патч — только починки, мажор — крупный перелом (несовместимые данные, полная переделка).
 Версия живёт в `plitka/manifest.json` (её видно в панели настроек) и `package.json`.
 
+## 1.9.0 — workouts
+- New "Workouts" card: a 3D body to turn and click. Click a muscle and say how sore it is (a bit, sore, very); it glows yellow, orange or red. A mark keeps its level until the next day, then goes down one level a day and disappears.
+- "+ Workout" logs Push, Pull, Legs, Core, Upper body, Full body or Run for today, or any muscles clicked on the body, under any name. Trained muscles glow in the palette's blue or green and fade over three days.
+- It fits any size from 3 × 3 up: a small card shows the body and a button, a wide one the front and the back, a bigger one the week, sore muscles and quick buttons too.
+- On the full screen: a big body (drag, scroll, or Front / Side / Back), what is sore, what has rested 3 days or more, how often each muscle was trained in 4 weeks, a calendar, and the list of workouts. Workouts from yesterday and the day before can be added there.
+- The phone has it as its own "Body" page, and it syncs with the hub. The server code did not change.
+
 ## 1.8.0 — orbs, time and weather
 - New "Time and weather" card: the clock, the weather now, the sun on its way from sunrise to sunset (the moon at night) with the time left, and the next hours with the chance of rain. A bigger card shows more. The weather refreshes every half hour while the hub stays open.
 - A right click on the Clock or the Weather card has "Combine time and weather": the two become one card in the clock's place, with the same city and settings. "Undo" brings both back.

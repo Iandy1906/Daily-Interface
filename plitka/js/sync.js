@@ -1,4 +1,4 @@
-// Syncing tasks, habits, notes, links, stock lists and the Opening Bell stocks between the hub and the phone, through server/worker.js (/sync).
+// Syncing tasks, habits, workouts, notes, links, stock lists and the Opening Bell stocks between the hub and the phone, through server/worker.js (/sync).
 // The Mac makes a secret code once; the phone types it in. From the code each device makes a room name and a key (HKDF);
 // everything is scrambled here with AES-GCM, so the server only ever holds a package it cannot open.
 //
@@ -20,6 +20,12 @@ const Sync = (() => {
       p: 'h', list: 'habits', name: 'name', ids: byId, make: (id) => ({ id }),
       read: (o, f, k) => { for (const d in o.days || {}) if (o.days[d]) f[`${k}/d/${d}`] = true; },
       write: (o, f, k) => { const at = k + '/d/'; o.days = Object.fromEntries(Object.keys(f).filter(x => f[x] && x.startsWith(at)).map(x => [x.slice(at.length), true])); },
+    },
+    // workouts and sore marks in one list (muscles.js)
+    muscles: {
+      p: 'g', list: 'items', name: 'name', natural: true, ids: byId, make: (id) => ({ id }),
+      read: (o, f, k) => { f[k + '/day'] = o.day; if (o.lv) f[k + '/lv'] = o.lv; else f[k + '/m'] = (o.m || []).join(); },
+      write: (o, f, k) => { o.day = f[k + '/day'] || ''; if (f[k + '/lv']) { o.lv = f[k + '/lv']; delete o.name; } else o.m = split(f[k + '/m']); },
     },
     links: {
       p: 'l', list: 'links', name: 'title', natural: true, make: (id) => ({ title: '', url: plain(id) }),
@@ -162,6 +168,7 @@ const Sync = (() => {
     const at = document.activeElement;
     if (l.type === 'notes') { const ta = noteOf(l); return !!ta && (ta.value !== flat('notes', l.data)['n/text'] || (ta === at && Date.now() - lastKey < 4000)); }
     if (document.querySelector('.modal-backdrop.open:not(.sync-back), .inspector')) return true; // a form may hold the old list
+    if (l.body?.querySelector('.mu-side.picking')) return true; // a workout being put together
     return !!l.body && [...l.body.querySelectorAll('input[type=text]')].some(x => x === at || (x.classList.contains('pg-input') && x.value.trim()));
   }
   function draw(l) {
@@ -341,7 +348,7 @@ const Sync = (() => {
         go.disabled = false;
         if (err && !(cfg && !cfg.gone)) note.textContent = err; else paint();
       } },
-      h('p', {}, 'Your tasks, habits, notes, links and stocks will be the same here and on your phone. They are scrambled before they leave this computer.'),
+      h('p', {}, 'Your tasks, habits, workouts, notes, links and stocks will be the same here and on your phone. They are scrambled before they leave this computer.'),
       h('label', { class: 'sync-label' }, 'Address of your phone page (on the phone it is under Settings)', input), note,
       h('div', { class: 'modal-actions' }, btn('Cancel', close), go)));
       input.focus();

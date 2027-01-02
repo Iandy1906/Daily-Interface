@@ -12,7 +12,7 @@
 .ph-gear svg { width: 22px; height: 22px; }
 .ph-card[data-type="clock"] { height: 112px; } .ph-card[data-type="weather"] { height: 74px; } .ph-card[data-type="links"] { height: 122px; }
 .ph-card:is([data-type="habits"], [data-type="todo"]) { flex: 1 0 max(172px, var(--need, 0px)); }
-.ph-card[data-type="notes"] { flex: 1 0 200px; }
+.ph-card[data-type="notes"] { flex: 1 0 200px; } .ph-card[data-type="muscles"] { flex: 1 0 520px; }
 .ph-card:is([data-type="market"], [data-type="watchlist"]) { height: var(--need, 236px); }
 .ph-card[data-type="watchlist"]:has(.adding) { height: calc(var(--need) + 54px); } .ph-card:is([data-type="habits"], [data-type="todo"]):has(.adding) { flex-basis: max(172px, calc(var(--need, 0px) + 46px)); }
 /* stock cards grow with the number of stocks, so the page moves and the card never does */
