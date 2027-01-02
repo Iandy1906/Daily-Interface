@@ -24,6 +24,25 @@ const plural = (n, [one, few, many]) => {
   return a > 10 && a < 20 ? many : b === 1 ? one : b >= 2 && b <= 4 ? few : many;
 };
 const uid = () => Math.random().toString(36).slice(2, 9);
+
+// Tasks: item.on is the day a task was finished; data.log = { day: [ids] } keeps the count after finished tasks are cleared, data.since is when counting began.
+// Used by progress-full.js. Called on every draw and change of the card, so tasks that arrive from the phone are counted too
+const TaskLog = {
+  KEEP: 60,
+  stamp(data) {
+    const today = dayKey(), fresh = !data.log || typeof data.log !== 'object', log = fresh ? (data.log = {}) : data.log;
+    if (fresh) data.since = today;
+    for (const d in log) if (!Array.isArray(log[d])) delete log[d]; // from a broken backup
+    for (const it of data.items) {
+      if (it.done && it.on === undefined) it.on = fresh ? '' : today; // finished before counting began: the day is unknown
+      if (!it.done) delete it.on;
+      for (const d in log) if (d !== it.on && log[d].includes(it.id)) log[d] = log[d].filter(x => x !== it.id);
+      if (it.on && !(log[it.on] ||= []).includes(it.id)) log[it.on].push(it.id);
+    }
+    const old = dayKey(new Date(Date.now() - this.KEEP * 864e5));
+    for (const d in log) if (d < old || !log[d].length) delete log[d];
+  },
+};
 const SVG = {
   play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/></svg>',
   pause: '<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></svg>',
@@ -450,7 +469,8 @@ Object.assign(Widgets, {
       const clear = h('button', { type: 'button', class: 'todo-clear' }, 'Убрать сделанные');
       const count = h('span', { class: 'todo-count' });
       let dragId = null;
-      const save = () => { ctx.save(); paint(); };
+      const save = () => { TaskLog.stamp(data); ctx.save(); paint(); };
+      TaskLog.stamp(data);
 
       const edit = (it, span) => {
         const inp = h('input', { type: 'text', class: 'todo-edit', value: it.text });
