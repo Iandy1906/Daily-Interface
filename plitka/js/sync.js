@@ -24,8 +24,8 @@ const Sync = (() => {
     // workouts and sore marks in one list (muscles.js)
     muscles: {
       p: 'g', list: 'items', name: 'name', natural: true, ids: byId, make: (id) => ({ id }),
-      read: (o, f, k) => { f[k + '/day'] = o.day; if (o.lv) f[k + '/lv'] = o.lv; else f[k + '/m'] = (o.m || []).join(); },
-      write: (o, f, k) => { o.day = f[k + '/day'] || ''; if (f[k + '/lv']) { o.lv = f[k + '/lv']; delete o.name; } else o.m = split(f[k + '/m']); },
+      read: (o, f, k) => { f[k + '/day'] = o.day; if (o.lv) f[k + '/lv'] = o.lv; else f[k + '/m'] = (o.m || []).join(); if (o.s) f[k + '/s'] = o.s; },
+      write: (o, f, k) => { o.day = f[k + '/day'] || ''; if (f[k + '/lv']) { o.lv = f[k + '/lv']; delete o.name; } else o.m = split(f[k + '/m']); if (f[k + '/s']) o.s = f[k + '/s']; else delete o.s; },
     },
     links: {
       p: 'l', list: 'links', name: 'title', natural: true, make: (id) => ({ title: '', url: plain(id) }),
@@ -168,7 +168,7 @@ const Sync = (() => {
     const at = document.activeElement;
     if (l.type === 'notes') { const ta = noteOf(l); return !!ta && (ta.value !== flat('notes', l.data)['n/text'] || (ta === at && Date.now() - lastKey < 4000)); }
     if (document.querySelector('.modal-backdrop.open:not(.sync-back), .inspector')) return true; // a form may hold the old list
-    if (l.body?.querySelector('.mu-side.picking')) return true; // a workout being put together
+    if (l.body?.querySelector('.mu-side.picking, .mu-over:not([hidden])') && (l.body.querySelector('.mu-side.picking') || l.body.contains(document.activeElement))) return true; // a workout being put together
     return !!l.body && [...l.body.querySelectorAll('input[type=text]')].some(x => x === at || (x.classList.contains('pg-input') && x.value.trim()));
   }
   function draw(l) {

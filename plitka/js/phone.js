@@ -224,7 +224,7 @@
   function openMenu(target, x, y) {
     const rec = cardAt(target);
     // text fields keep the phone's own menu (paste, select); a large chart is for sliding along
-    if (!rec || target.closest('input, textarea, .st-stock .st-hit, .orb-ball, .mu-stage')) return false;
+    if (!rec || target.closest('input, textarea, .st-stock .st-hit, .orb-ball, .mu-stage, .mu-over')) return false;
     const items = menuOf(rec, target);
     if (!items.length) return false;
     popMenu(x, y, items);
@@ -243,7 +243,7 @@
     drop();
     if (!s?.t || held) return;
     const dx = e.clientX - s.x, dy = e.clientY - s.y;
-    if (Math.abs(dx) < 45 || Math.abs(dx) < Math.abs(dy) * 1.6 || s.t.closest('.st-hit, .mu-stage, input, textarea')) return;
+    if (Math.abs(dx) < 45 || Math.abs(dx) < Math.abs(dy) * 1.6 || s.t.closest('.st-hit, .mu-stage, .mu-over, input, textarea')) return;
     const btns = cardAt(s.t)?.body.querySelectorAll('.pg-nav:not([hidden]) .pg-btn');
     if (btns?.length) { btns[dx < 0 ? 1 : 0].click(); held = true; setTimeout(() => { held = false; }, 50); }
   });

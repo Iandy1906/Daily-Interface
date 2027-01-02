@@ -7,8 +7,11 @@
 ## 1.9.0 — workouts
 - New "Workouts" card: a 3D body to turn and click. Click a muscle and say how sore it is (a bit, sore, very); it glows yellow, orange or red. A mark keeps its level until the next day, then goes down one level a day and disappears.
 - "+ Workout" logs Push, Pull, Legs, Core, Upper body, Full body or Run for today, or any muscles clicked on the body, under any name. Trained muscles glow in the palette's blue or green and fade over three days.
+- The body is a real anatomy model: BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International (changed: see `scripts/body/README.md`). Muscles in natural colors or in the palette's.
+- Sets and weights: 38 exercises with weight × reps, in pounds or kilograms. The last time is filled in, the best set is marked, and a new best or a new rank is announced. A click on a set removes it, with Undo.
+- Muscle ranks from Bronze to Legend, three steps each, in a tier list and on the body (the cup button). A rank is the best set as an estimated one-rep max next to the body weight, or the reps for push-ups, pull-ups and the like. The levels come from strengthlevel.com. Each muscle shows the set that brings the next rank.
 - It fits any size from 3 × 3 up: a small card shows the body and a button, a wide one the front and the back, a bigger one the week, sore muscles and quick buttons too.
-- On the full screen: a big body (drag, scroll, or Front / Side / Back), what is sore, what has rested 3 days or more, how often each muscle was trained in 4 weeks, a calendar, and the list of workouts. Workouts from yesterday and the day before can be added there.
+- On the full screen: a big body (drag, scroll, or Front / Side / Back), what is sore, what has rested 3 days or more, how often each muscle was trained in 4 weeks, a line for the progress of each exercise, a calendar, and the list of workouts. Workouts from yesterday and the day before can be added there.
 - The phone has it as its own "Body" page, and it syncs with the hub. The server code did not change.
 
 ## 1.8.0 — orbs, time and weather
