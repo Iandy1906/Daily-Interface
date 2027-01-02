@@ -1,0 +1,6 @@
+#include "common.h"
+int main(int c,char**a){FILE*f=fopen("body.bin","rb");unsigned h[4];fread(h,4,4,f);vector<unsigned char>b(h[0]*10);fread(b.data(),1,b.size(),f);vector<unsigned short>ix(h[1]);fread(ix.data(),2,ix.size(),f);
+ static V3 C[21]={{.87,.86,.82},{.95,.55,.45},{.4,.7,.95},{.3,.85,.75},{.95,.75,.35},{.6,.5,.95},{.5,.85,.45},{.9,.45,.75},{.35,.6,.6},{.95,.6,.25},{.75,.75,.35},{.9,.5,.5},{.55,.75,.9},{.95,.7,.6},{.55,.85,.7},{.85,.45,.4},{.75,.55,.85},{.5,.6,.95},{.85,.85,.5},{.7,.8,.5},{.72,.6,.58}};
+ bool pink=c>1&&a[1][0]=='p';float s=c>2?atof(a[2]):.56,cz=c>3?atof(a[3]):850,cx=c>4?atof(a[4]):0;vector<V3>v,col;vector<array<int,3>>t;for(int m=0;m<2;m++)for(unsigned i=0;i<h[0];i++){unsigned char*p=&b[i*10];short x,y,z;memcpy(&x,p,2);memcpy(&y,p+2,2);memcpy(&z,p+4,2);v.push_back({(m?-1:1)*x/16.f,y/16.f-60,z/16.f});V3 q=pink&&p[7]?V3{.84,.58,.56}:C[p[7]];q=q+(V3{.9,.89,.86}-q)*(p[8]/255.f*.8f);col.push_back(q*(.25f+.75f*p[6]/255));}
+ for(int m=0;m<2;m++)for(unsigned i=0;i<h[1];i+=3){int o=m*h[0];t.push_back({ix[i]+o,ix[i+(m?2:1)]+o,ix[i+(m?1:2)]+o});}
+ auto n=normals(v,t);Img I(1500,1000);float g[]={0,35,90,180};if(s>1){float k[]={0,40,140,180};memcpy(g,k,16);}for(int i=0;i<4;i++)draw(I,v,t,n,col,g[i],i*375,375,cx,cz,s);I.save(c>5?a[5]:"body");}
