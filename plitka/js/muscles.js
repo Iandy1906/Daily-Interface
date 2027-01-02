@@ -64,6 +64,7 @@ const Muscles = (() => {
       const x = uy * wz - uz * wy, y = uz * wx - ux * wz, z = ux * wy - uy * wx;
       for (const e of [a, b, d]) { F[e] += x; F[e + 1] += y; F[e + 2] += z; }
     }
+    for (let i = 0; i < n + hn; i++) if (Math.abs(P[i * 3]) < .0006) F[i * 3] = 0; // no seam where the halves meet
     const N = new Int8Array((n + hn) * 4);
     for (let i = 0; i < n + hn; i++) { const x = F[i * 3], y = F[i * 3 + 1], z = F[i * 3 + 2], l = 127 / (Math.hypot(x, y, z) || 1); N[i * 4] = x * l; N[i * 4 + 1] = y * l; N[i * 4 + 2] = z * l; }
     return { P, N, E, I };
@@ -72,13 +73,13 @@ const Muscles = (() => {
 layout(location=0) in vec3 p;layout(location=1) in vec3 n;layout(location=2) in vec4 e;uniform mat3 M;uniform vec4 V;uniform float puff;uniform vec4 C[21];uniform vec2 S[21];out vec3 N;out vec3 T;out float Y;flat out int G;flat out vec4 K;flat out vec2 H;
 void main(){vec3 q=p*2.04796875;Y=q.y;q+=normalize(n)*puff;q.y-=.9;q=M*q;N=M*n;G=int(e.y*255.+.5);K=C[G];H=S[G];T=vec3(e.z,e.w,e.x);float w=1.-q.z*.17;gl_Position=vec4(q.x*V.x+V.z*w,q.y*V.y+V.w*w,-q.z*.5,w);if(puff>0.&&H.x<.02)gl_Position=vec4(2,2,2,1);}`;
   const FS = `#version 300 es
-precision highp float;in vec3 N;in vec3 T;in float Y;flat in int G;flat in vec4 K;flat in vec2 H;uniform vec3 a,b,g;uniform float time,puff,scan,theme;out vec4 o;
+precision highp float;in vec3 N;in vec3 T;in float Y;flat in int G;flat in vec4 K;flat in vec2 H;uniform vec3 a,b,g;uniform vec3 skin,bone;uniform float time,puff,scan,pop;out vec4 o;
 void main(){vec3 n=normalize(N);float f=max(n.z,0.),pulse=.5+.5*sin(time*2.6);
 if(puff>0.){o=vec4(K.rgb*H.x*pow(f,1.6)*(.2+.1*pulse),0);return;}
 vec3 L=normalize(vec3(-.45,.62,.72));float d=max(dot(n,L),0.),back=max(dot(n,normalize(vec3(.8,.1,-.2))),0.),s=pow(max(dot(n,normalize(L+vec3(0,0,1))),0.),30.),rim=pow(1.-f,3.),ao=T.z*T.z*.8+.2;
-vec3 bone=mix(vec3(.80,.80,.78),g*2.+a*.25+.22,theme),rest=mix(vec3(.74,.47,.45),g*2.2+a*.26+.1,theme),c=G==0?bone:mix(rest,bone,T.x*.85);float k=K.a*(1.-T.x*.45);c=mix(c,K.rgb*.74,k*.9);if(G==20)c=mix(c,bone,.22);
-c=c*(.24+.95*d+.16*f+.22*back*mix(vec3(1),b,.6))*ao+s*(.17+.1*T.x)*ao+b*rim*.5*ao;c+=K.rgb*k*H.x*(.1+.14*pulse)*ao;c+=(vec3(.24)+b*.08)*H.y;
-float z=abs(Y-scan);c+=b*(smoothstep(.012,0.,z)*.55+smoothstep(.16,0.,z)*.12)*step(0.,scan);float m=max(c.r,max(c.g,c.b));if(m>1.)c=mix(c/m,vec3(1),min((m-1.)*.08,.3));o=vec4(c,1);}`;
+vec3 c=G==0?bone:mix(skin,bone,T.x*.85);float k=K.a*(1.-T.x*.45);c=mix(c,K.rgb*.74,k*.9);if(G==20)c=mix(c,bone,.35);
+c=c*(.24+.95*d+.16*f+.22*back*mix(vec3(1),b,.6))*ao+s*(.17+.1*T.x)*ao+b*rim*.5*ao;c+=K.rgb*k*(H.x*(.1+.14*pulse)+pop*(.07+.09*H.x))*ao;c+=(vec3(.24)+b*.08)*H.y;
+float z=abs(Y-scan);c+=b*(smoothstep(.012,0.,z)*.55+smoothstep(.16,0.,z)*.12)*step(0.,scan);float m=max(c.r,max(c.g,c.b));if(m>1.)c=mix(c/m,vec3(1),min((m-1.)*.08,.3)*(1.-pop*k));o=vec4(c,1);}`;
   const PICK = `#version 300 es
 precision mediump float;in vec3 T;flat in int G;out vec4 o;void main(){o=vec4(float(G)/255.,0,0,1);}`;
 
@@ -114,7 +115,7 @@ precision mediump float;in vec3 T;flat in int G;out vec4 o;void main(){o=vec4(fl
       // views: [{ x, yaw }] with x in -1..1 and the size of a body in kx, ky
       draw(s, c) {
         gl.viewport(0, 0, canvas.width, canvas.height); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.useProgram(main);
-        gl.uniform4fv(at(main, 'C'), C); gl.uniform2fv(at(main, 'S'), S); gl.uniform3fv(at(main, 'a'), c.a); gl.uniform3fv(at(main, 'b'), c.b); gl.uniform3fv(at(main, 'g'), c.g); gl.uniform1f(at(main, 'time'), s.time); gl.uniform1f(at(main, 'scan'), s.scan); gl.uniform1f(at(main, 'theme'), s.theme);
+        gl.uniform4fv(at(main, 'C'), C); gl.uniform2fv(at(main, 'S'), S); gl.uniform3fv(at(main, 'a'), c.a); gl.uniform3fv(at(main, 'b'), c.b); gl.uniform3fv(at(main, 'g'), c.g); gl.uniform1f(at(main, 'time'), s.time); gl.uniform1f(at(main, 'scan'), s.scan); gl.uniform3fv(at(main, 'skin'), s.skin); gl.uniform3fv(at(main, 'bone'), s.bone); gl.uniform1f(at(main, 'pop'), s.pop);
         const glow = S.some((v, i) => i % 2 === 0 && v > .02);
         for (const v of s.views) {
           gl.uniform4f(at(main, 'V'), s.kx, s.ky, v.x, s.y); turn(main, v.yaw, s.pitch); gl.uniform1f(at(main, 'puff'), 0); all();
@@ -143,18 +144,19 @@ precision mediump float;in vec3 T;flat in int G;out vec4 o;void main(){o=vec4(fl
     const flip = h('button', { type: 'button', class: 'mu-flip', title: 'Turn around', 'aria-label': 'Turn the body around', html: '<svg viewBox="0 0 24 24"><path d="M4 12a8 4 0 1 0 5-3.700"/><path d="M10.500 4.500L8.500 8.300l4 1.700"/></svg>', onclick: () => { s.to += Math.PI; wake(); } });
     const el = h('div', { class: 'mu-stage' }, ...floors, canvas, flip, tag, pop);
     const reduced = matchMedia('(prefers-reduced-motion: reduce)'), still = () => reduced.matches || !t.motion();
-    const s = { yaw: -.32, to: -.32, pitch: .03, views: [], kx: 1, ky: 1, y: 0, time: 0, scan: -1, zoom: 1, theme: 0 }, colors = { a: [0, 0, 0], b: [0, 0, 0], g: [0, 0, 0] };
+    const s = { yaw: -.32, to: -.32, pitch: .03, views: [], kx: 1, ky: 1, y: 0, time: 0, scan: -1, zoom: 1, skin: [.1, .1, .1], bone: [.2, .2, .2], pop: 1 }, colors = { a: [0, 0, 0], b: [0, 0, 0], g: [0, 0, 0] };
     let fig = null, alive = true, raf = 0, last = 0, seen = 0, dirty = true, double = false, sel = -1, hot = 0, covered = false, rested = 0, from = 0, palette = '';
     const now = new Float32Array(21), shown = new Map(); // colors move softly to where they should be
     const wake = () => { dirty = true; rested = performance.now(); if (!raf && alive) raf = requestAnimationFrame(tick); };
 
     function paint() {
       const data = t.data(), pick = picked(), ranked = t.mode() === 'rank' && Strength.ranks(data).R;
-      s.theme = data.skin === 'theme' ? 1 : 0;
+      const g = colors.g, a = colors.a, tone = { white: [[.80, .82, .87], [.60, .63, .70]], real: [[.74, .47, .45], [.80, .80, .78]], theme: [g.map((x, i) => x * 2.2 + a[i] * .26 + .1), g.map((x, i) => x * 2 + a[i] * .25 + .22)] }[data.tone] || [[.175, .19, .23], [.28, .30, .36]];
+      [s.skin, s.bone] = tone; s.pop = data.tone === 'real' || data.tone === 'theme' ? 0 : 1;
       for (const [i, m] of LIST.entries()) {
         const lv = sore(data, m.id), n = trained(data, m.id), on = pick?.has(m.id);
         const q = ranked?.[m.id];
-        shown.set(i + 1, ranked && !pick ? q ? { c: q.color, v: .92, glow: [0, 0, .12, .2, .4, .7][q.tier] } : { c: null, v: 0, glow: 0 } : pick ? { c: on ? 'b' : null, v: on ? .9 : 0, glow: on ? .7 : 0 } : lv ? { c: HEAT[lv], v: .72 + .09 * lv, glow: [0, .3, .6, 1][lv] } : n !== null && n < 3 ? { c: 'b', v: [1, .74, .46][n], glow: [.5, .25, .1][n] } : { c: null, v: 0, glow: 0 });
+        shown.set(i + 1, ranked && !pick ? q ? { c: q.color, v: .92, glow: [0, 0, .12, .2, .4, .7][q.tier] } : { c: null, v: 0, glow: 0 } : pick ? { c: on ? 'b' : null, v: on ? .9 : 0, glow: on ? .7 : 0 } : lv ? { c: HEAT[lv], v: .72 + .09 * lv, glow: [0, .3, .6, 1][lv] } : n !== null && n < 3 ? { c: 'b', v: [.62, .44, .28][n], glow: 0 } : { c: null, v: 0, glow: 0 });
       }
       panel(); wake();
     }
@@ -189,7 +191,7 @@ precision mediump float;in vec3 T;flat in int G;out vec4 o;void main(){o=vec4(fl
       const c = getComputedStyle(el), neon = document.body.classList.contains('neon'), get = (k, other) => { const v = c.getPropertyValue(k).trim(); return /^#[0-9a-f]{6}$/i.test(v) ? v : other; };
       const a = get(neon ? '--c1' : '--accent', '#4c9dff'), b = [...(neon ? ['--c2', '--c1', '--c3', '--c4'].map(k => get(k, a)) : [a]), '#56b4ff'].find(cool), g = c.getPropertyValue('--base').split(',').map(Number), key = a + b + g;
       if (key === palette) return;
-      palette = key; el.parentElement?.style.setProperty('--t', b); colors.a = hex(a); colors.b = hex(b); if (g.length === 3 && g.every(Number.isFinite)) colors.g = g.map(x => x / 255); dirty = true;
+      palette = key; el.parentElement?.style.setProperty('--t', b); colors.a = hex(a); colors.b = hex(b); if (g.length === 3 && g.every(Number.isFinite)) colors.g = g.map(x => x / 255); dirty = true; if (t.data().tone === 'theme') paint();
     }
     function draw(time) {
       if (!fig?.ready()) return;
@@ -275,7 +277,7 @@ precision mediump float;in vec3 T;flat in int G;out vec4 o;void main(){o=vec4(fl
   function build(id, big, toast, start = {}) {
     let pick = null, back = 0, page = 0; // pick — muscles of the workout being put together
     let tab = start.tab || (start.log ? 'train' : 'plan'), log = start.log || '', ex = '', every = false, over = '', shownEx = '';
-    let dayAt = Coach.weekday(dayKey()), part = '', only = '', weekAt = -1, setup = false; // the chosen day of the plan, what is open in it ('add', 'swap:2', 'gear', 'exercise')
+    let dayAt = Coach.weekday(dayKey()), part = '', only = '', weekAt = -1; // the chosen day of the plan, what is open in it ('add', 'swap:2', 'gear', 'exercise')
     const form = {}, typed = { w: '', r: '' }, data = () => cards.get(id).data, hub = () => !!cards.get(id).ctx.full;
     const t = { big, data, toast, motion: () => cards.get(id).ctx.settings().motion !== false,
       mode: () => big ? tab === 'ranks' ? 'rank' : 'sore' : data().view === 'rank' ? 'rank' : 'sore',
@@ -296,7 +298,7 @@ precision mediump float;in vec3 T;flat in int G;out vec4 o;void main(){o=vec4(fl
       toast('Workout removed', 'Undo', () => { data().items.push(o); t.save(); });
     }
     const startPick = () => { pick = new Set(); st.choose(-1); paint(); side.querySelector('input')?.focus({ preventScroll: true }); };
-    const plans = () => [...todays().map(([n, go]) => [n, go]), ['Log a run', () => more({ tab: 'run' })], ['Week plan', () => more({ tab: 'plan' })], null, ...PLANS.map(([n, m]) => [n, () => addWorkout(n, m)]), null, ['Choose muscles…', startPick]];
+    const plans = () => [...todays().map(([n, go]) => [n, go]), ['Log a run', () => more({ tab: 'run' })], ['Week plan', () => more({ tab: 'plan' })], ['My goal', () => more({ tab: 'goal' })], null, ...PLANS.map(([n, m]) => [n, () => addWorkout(n, m)]), null, ['Choose muscles…', startPick]];
     const names = () => pick.size ? LIST.filter(m => pick.has(m.id)).map(m => m.name).join(', ') : '';
     const input = (key, props) => h('input', { type: 'text', class: 'mu-in', autocomplete: 'off', spellcheck: 'false', 'data-k': key, ...props });
     // what the plan has for today and is not done yet: [[label, action], …]
@@ -381,7 +383,7 @@ precision mediump float;in vec3 T;flat in int G;out vec4 o;void main(){o=vec4(fl
         picking ? h('div', { class: 'mu-log' }, h('div', { class: 'f-row' }, h('p', {}, old ? `Instead of ${old.name}:` : 'Add an exercise:'), h('span', { class: 'f-gap' }), btn('New exercise…', () => { part = 'exercise'; paint(); }, 'dash'), btn('Cancel', () => { part = ''; paint(); })), old ? null : h('div', { class: 'mu-exs mu-only' }, btn('All', () => { only = ''; paint(); }, 'sm', { 'aria-pressed': String(!only) }), groups.map(g => btn(LIST[AT[g]].name, () => { only = g; paint(); }, 'sm', { 'aria-pressed': String(only === g) }))), h('div', { class: 'mu-exs' }, choice.length ? choice.map(x => btn(x.name, () => choose(x))) : h('p', {}, 'Nothing else fits your equipment. Add equipment, or a new exercise.')))
           : h('div', { class: 'mu-exlist' }, p.list.length ? p.list.map(row) : h('p', {}, p.run ? 'Only the run today. A few minutes of stretching after it is plenty.' : 'A rest day. Muscles grow on days like this.')),
         !picking && h('div', { class: 'mu-row' }, btn('+ Exercise', () => { part = 'add'; only = ''; paint(); }, 'dash')));
-      return [strip, box, h('div', { class: 'f-card mu-gear' }, h('div', { class: 'f-row' }, h('h3', {}, 'My equipment'), h('p', {}, g.own.map(Coach.gearName).join(', ') || 'Body weight only'), h('span', { class: 'f-gap' }), btn('Change', () => { part = 'gear'; paint(); }), [0, 1, 2, 3, 4, 5, 6].some(i => Coach.planDay(d, i).changed) ? btn('Starter plan', () => undo('Back to the starter plan', () => Coach.resetPlan(data()))) : null))];
+      return [strip, box, h('div', { class: 'f-card mu-gear' }, h('div', { class: 'f-row' }, h('h3', {}, 'My equipment'), h('p', {}, g.own.map(Coach.gearName).join(', ') || 'Body weight only'), h('span', { class: 'f-gap' }), btn('Change', () => { part = 'gear'; paint(); }), [0, 1, 2, 3, 4, 5, 6].some(i => Coach.planDay(d, i).changed) ? btn('Reset my changes', () => undo('Back to the suggested week', () => Coach.resetPlan(data()))) : null))];
     }
     function gearBox() {
       const d = data(), g = Coach.gear(d), m = Strength.me(d), ids = [...new Set([...Coach.GEAR.map(x => x[0]), ...g.own])], flip = (k) => { Coach.setGear(d, { own: g.own.includes(k) ? g.own.filter(x => x !== k) : [...g.own, k] }); t.save(); };
@@ -399,35 +401,64 @@ precision mediump float;in vec3 T;flat in int G;out vec4 o;void main(){o=vec4(fl
     }
 
     // ---------- running ----------
+    const toGoal = () => more({ tab: 'goal' });
     const mi = (x) => String(Math.round(x * 10) / 10), short = (key) => Coach.at(key).toLocaleDateString(I18N.locale(), { month: 'short', day: 'numeric' });
     const runRow = (o) => { const r = Coach.readRun(o); return h('div', { class: 'mu-work' }, h('b', {}, o.name), h('small', {}, `${mi(r.mi)} mi${r.min ? `, ${Coach.clock(r.min / r.mi)} /mi` : ''}`), h('span', {}, when(ago(o.day))), h('button', { type: 'button', class: 'pf-x', 'aria-label': `Remove ${o.name}`, html: SVG.x, onclick: () => drop(o) })); };
-    function runTitle() { const r = Coach.race(data()), n = r ? Coach.apart(dayKey(), r.date) : 0, total = data().items.reduce((s, o) => s + (o.r ? Coach.readRun(o).mi : 0), 0); return [r ? n > 13 ? `${Math.round(n / 7)} weeks to go` : n > 1 ? `${n} days to go` : n === 1 ? 'Race tomorrow' : n === 0 ? 'Race day' : 'Race done' : 'Running', r ? `Half marathon, ${short(r.date)}. ${mi(total)} miles so far` : `${mi(total)} miles so far`]; }
+    function countdown(g) { if (!g) return ''; if (!g.date) return g.target && g.type === 'miles' ? `To ${g.target} miles a week` : g.name; const n = Coach.apart(dayKey(), g.date); return n > 13 ? `${Math.round(n / 7)} weeks to go` : n > 1 ? `${n} days to go` : n === 1 ? 'Race tomorrow' : n === 0 ? 'Race day' : 'Race done'; }
+    function runTitle() { const g = Coach.goal(data()), run = g && g.type !== 'muscle', total = data().items.reduce((s, o) => s + (o.r ? Coach.readRun(o).mi : 0), 0); return [run ? countdown(g) : 'Running', g?.date ? `${g.name}, ${short(g.date)}. ${mi(total)} miles so far` : `${mi(total)} miles so far`]; }
     function addRun() {
       const d = data(), m = +(form.mi || '').replace(',', '.'), min = form.time ? Coach.minutes(form.time) : 0, key = dayKey(noon(back));
       if (!(m > 0 && m <= 100)) return toast('Type the miles first');
       if (form.time && !min) return toast('Type the time like 31:20');
-      const plan = Coach.runOn(d, key), o = { id: 'w' + uid(), day: key, name: plan ? Coach.RUNS[plan.kind] : 'Run', m: [...Coach.LEGS], r: `${Math.round(m * 100) / 100}x${Math.round(min * 100) / 100}x${form.eff || 1}` };
+      const plan = Coach.runOn(d, key), o = { id: 'w' + uid(), day: key, name: plan ? plan.kind === 'race' ? `${Coach.race(d).name} race` : Coach.RUNS[plan.kind] : 'Run', m: [...Coach.LEGS], r: `${Math.round(m * 100) / 100}x${Math.round(min * 100) / 100}x${form.eff || 1}` };
       d.items.push(o); form.mi = form.time = ''; form.eff = 1; back = 0; t.save(); toast(`${mi(m)} miles added`, 'Undo', () => { data().items = data().items.filter(i => i.id !== o.id); t.save(); });
     }
-    function raceBox(r) {
-      if (form.date === undefined) { form.date = r?.date || ''; form.week = r ? String(r.week) : ''; form.longest = r ? String(r.long) : ''; form.goal = r?.goal ? Coach.clock(r.goal) : ''; }
-      const save = () => { if (!/^\d{4}-\d\d-\d\d$/.test(form.date) || form.date <= dayKey()) return toast('Pick a race day that is still to come'); const goal = form.goal ? Coach.minutes(form.goal.split(':').length === 2 ? form.goal + ':00' : form.goal) : 0; if (form.goal && (goal < 55 || goal > 400)) return toast('Type the goal like 2:00:00'); const now = { date: form.date, from: dayKey(), week: +form.week || 0, long: +form.longest || 0, goal }; if (r && r.week === now.week && r.long === now.long) now.from = r.from; Coach.setRace(data(), now); setup = false; delete form.date; t.save(); };
-      const f = (label, el) => h('label', {}, h('span', {}, label), el);
-      return h('div', { class: 'f-card mu-race' }, h('div', { class: 'f-row' }, h('h3', {}, 'Half marathon plan'), h('span', { class: 'f-gap' }), r && btn('Remove', () => { setup = false; delete form.date; undo('Race removed', () => Coach.setRace(data(), null)); }), r && btn('Cancel', () => { setup = false; delete form.date; paint(); }), btn(r ? 'Save' : 'Make my plan', save, 'go')),
-        h('div', { class: 'mu-form' }, f('Race day', keep('date', { type: 'date' })), f('Miles a week now', keep('week', { inputmode: 'decimal', placeholder: '8', maxlength: '4' })), f('Longest run lately', keep('longest', { inputmode: 'decimal', placeholder: '3', maxlength: '4' })), f('Goal time, if any', keep('goal', { placeholder: '2:00:00', maxlength: '7' }))));
+    // ---------- the goal ----------
+    let faced = false, draft = null; // the goal being chosen: a type, or null for the saved one
+    const TILES = { '5k': '3.1 miles', '10k': '6.2 miles', half: '13.1 miles', marathon: '26.2 miles', miles: 'No race needed', muscle: 'Six days of lifting' };
+    function typedGoal(type) {
+      const g = Coach.GOALS[type], n = (k) => +(form[k] || '').replace(',', '.') || 0, now = { type, from: dayKey(), week: n('week'), long: n('longest') };
+      if (type === 'miles') return n('target') >= 5 && n('target') <= 80 ? n('target') > now.week ? { ...now, target: n('target') } : 'Pick more miles than you run now' : 'Type a goal from 5 to 80 miles a week';
+      if (!g.mi) return now;
+      if (!/^\d{4}-\d\d-\d\d$/.test(form.date || '') || form.date <= dayKey()) return 'Pick a race day that is still to come';
+      if (Coach.apart(dayKey(), form.date) > 400) return 'Pick a race day within a year or so';
+      const t = (form.goal || '').trim(), goal = t ? Coach.minutes(g.mi > 10 && t.split(':').length === 2 ? t + ':00' : t) : 0;
+      return t && (goal < g.time[0] || goal > g.time[1]) ? `Type the goal time like ${g.ph}` : { ...now, date: form.date, goal };
+    }
+    function goalPage() {
+      const d = data(), g = Coach.goal(d), type = draft || g?.type || '', k = Coach.GOALS[type];
+      if (form.was !== (g ? g.type + g.date + g.week + g.target : '-')) { form.was = g ? g.type + g.date + g.week + g.target : '-'; form.date = g?.date || ''; form.week = g?.week ? String(g.week) : ''; form.longest = g?.long ? String(g.long) : ''; form.target = g?.type === 'miles' ? String(g.target) : ''; form.goal = g?.goal ? Coach.clock(g.goal) : ''; }
+      const tiles = h('div', { class: 'f-card' }, h('h3', {}, 'What are you training for?'), h('div', { class: 'mu-goals' }, Object.entries(Coach.GOALS).map(([id, x]) => h('button', { type: 'button', 'aria-pressed': String(id === type), onclick: () => { if (draft !== id && Coach.GOALS[id].ph !== k?.ph) form.goal = ''; draft = id; paint(); } }, h('b', {}, x.name), h('span', {}, TILES[id])))));
+      if (!type) return [tiles, h('p', { class: 'mu-hint' }, 'Pick one. Your week of lifting and your runs change to fit it.')];
+      const look = h('div', { class: 'f-card mu-look grow' }), save = btn(g?.type === type ? 'Save' : 'Use this goal', () => use(), 'go');
+      const fill = () => {
+        const x = typedGoal(type), fake = { items: [...d.items.filter(o => o.id !== 'race'), ...(typeof x === 'string' ? [] : [{ id: 'race', day: dayKey(), name: '', m: [], t: JSON.stringify({ ...x, from: g?.type === type ? g.from : x.from }) }])] };
+        if (typeof x === 'string') return look.replaceChildren(h('h3', {}, 'Your plan'), h('p', {}, x + '.'));
+        const weeks = Coach.training(fake), w = weeks.find(y => Coach.apart(y.start, dayKey()) < 7) || weeks[0], first = w?.start || Coach.monday(dayKey()), sum = (y) => Coach.planned(fake, y, weeks).reduce((a, q) => a + q.run.mi, 0), sums = weeks.map(sum), hi = Math.max(1, ...sums), top = weeks.reduce((a, y) => y.kind === 'race' ? a : Math.max(a, y.long), 0);
+        const text = type === 'muscle' ? 'More sets for every muscle, each one twice a week. No runs planned, but you can add them on the Plan page.' : type === 'miles' ? `${many(weeks.length, 'week')} to ${x.target} miles a week. Never more than a tenth or one mile more than the week before, and every fourth week is lighter.` : `${many(weeks.length, 'week')}. ${!top ? 'Only race week is left' : top > weeks[0].long ? `The long run grows from ${mi(weeks[0].long)} to ${mi(top)} miles` : `The long run stays around ${mi(top)} miles`}${weeks.some(y => y.kind === 'light') ? `, every ${type === 'marathon' ? 'third' : 'fourth'} week is lighter` : ''}${weeks.some(y => y.kind === 'taper') ? ', and the last weeks are easy' : ''}.`;
+        const bars = weeks.length > 1 && h('div', { class: 'mu-mbars mu-peek' }, weeks.map((y, i) => { const e = h('div', { class: y.kind, title: `Week ${i + 1}: ${mi(sums[i])} miles` }, h('i', {}, h('u')), h('small', {}, weeks.length < 20 || i % 4 === 0 ? i + 1 : ' ')); e.style.setProperty('--w', sums[i] / hi); return e; }));
+        const own = [0, 1, 2, 3, 4, 5, 6].filter(i => Coach.planDay(d, i).changed).length;
+        look.replaceChildren(h('h3', {}, 'Your plan'), h('p', {}, text), weeks.length && type !== 'miles' && top < k.low ? h('p', { class: 'mu-hint' }, h('b', {}, 'Short on time.'), `${mi(top)} miles is a short longest run for this race. A later one would be kinder to your legs.`) : '', h('div', { class: 'mu-wk mu-show' }, [0, 1, 2, 3, 4, 5, 6].map(i => { const q = Coach.planDay(fake, i), run = Coach.runOn(fake, Coach.plus(first, i), weeks); return h('div', {}, h('small', {}, dayName(i, 'short')), h('b', {}, q.name), h('span', {}, run ? `${TAG[run.kind]}${run.mi ? ` ${mi(run.mi)} mi` : ''}` : !big && q.list.length ? 'Lift' : '')); })), bars || '',
+          own ? h('div', { class: 'f-row' }, h('p', {}, `${many(own, 'day')} you changed yourself ${own === 1 ? 'stays' : 'stay'} as ${own === 1 ? 'it is' : 'they are'}.`), btn('Reset them', () => undo('Your week follows the goal again', () => Coach.resetPlan(data())), 'sm')) : '');
+      };
+      const use = () => { const x = typedGoal(type); if (typeof x === 'string') return toast(x); if (g?.type === type && g.week === x.week && g.long === x.long) x.from = g.from; draft = null; weekAt = -1; undo(`Goal: ${k.name}. Your week changed to fit`, () => Coach.setGoal(data(), x)); };
+      const f = (label, key, props) => { const i = keep(key, { maxlength: '8', 'aria-label': label, ...props }); i.addEventListener('input', fill); i.addEventListener('change', fill); i.addEventListener('keydown', (e) => { if (e.key === 'Enter') use(); }); return h('label', {}, h('span', {}, label), i); };
+      const num = (ph) => ({ inputmode: 'decimal', placeholder: ph }); fill();
+      return [tiles, h('div', { class: 'f-card mu-race' }, h('div', { class: 'f-row' }, h('h3', {}, k.name), h('span', { class: 'f-gap' }), g && btn('Remove goal', () => { draft = null; undo('Goal removed', () => Coach.setGoal(data(), null)); }), draft && g && btn('Cancel', () => { draft = null; paint(); }), save),
+        type === 'muscle' ? h('p', {}, 'Nothing to fill in. Your week becomes six lifting days and one day of rest.') : h('div', { class: 'mu-form' }, k.mi ? f('Race day', 'date', { type: 'date', maxlength: null }) : f('Goal, miles a week', 'target', num('25')), f('Miles a week now', 'week', num('8')), f('Longest run lately', 'longest', num('3')), k.mi && f('Goal time, if any', 'goal', { placeholder: k.ph }))), look];
     }
     // the phone shows running as two short pages
     let race = false;
     const runHalf = () => { const all = runPage(), isRace = (e) => !e.matches('.mu-two, .mu-lately'); return [h('div', { class: 'mu-tabs', role: 'group', 'aria-label': 'Pages' }, [['Log and recover', false], ['Race plan', true]].map(([n, v]) => btn(n, () => { race = v; paint(); }, '', { 'aria-pressed': String(race === v) }))), ...all.filter(e => isRace(e) === race)]; };
     function runPage() {
-      const d = data(), today = dayKey(), r = Coach.race(d), weeks = Coach.training(d), rec = Coach.recovery(d, (m) => sore(d, m)), runs = works(d).filter(o => o.r), mon = Coach.monday(today), nowAt = weeks.findIndex(w => w.start === mon), out = [];
-      if (setup || !r) out.push(raceBox(r));
+      const d = data(), today = dayKey(), goal = Coach.goal(d), r = Coach.race(d), weeks = Coach.training(d), rec = Coach.recovery(d, (m) => sore(d, m)), runs = works(d).filter(o => o.r), mon = Coach.monday(today), nowAt = weeks.findIndex(w => w.start === mon), out = [];
+      if (!weeks.length) out.push(h('div', { class: 'f-card mu-nogoal' }, h('div', { class: 'f-row' }, h('h3', {}, goal ? goal.name : 'No goal yet'), h('p', {}, goal ? 'This goal has no running plan.' : 'Pick a race or a mileage goal and your runs are planned for you.'), h('span', { class: 'f-gap' }), btn(goal ? 'Change goal' : 'Set a goal', toGoal, 'go'))));
       else {
         const shown = weeks[weekAt] || weeks[nowAt] || (today < weeks[0].start ? weeks[0] : weeks.at(-1)), list = Coach.planned(d, shown, weeks), did = Coach.miles(d, shown.start), sum = list.reduce((s, x) => s + x.run.mi, 0), KIND = { build: 'building up', light: 'lighter week', taper: 'easing off', race: 'race week' };
-        out.push(h('div', { class: 'f-card mu-week-runs' }, h('div', { class: 'f-row' }, h('h3', {}, `Week ${shown.i + 1} of ${shown.n}, ${shown.start > today ? 'from ' + short(shown.start) : KIND[shown.kind]}`), h('p', {}, `${mi(did)} of ${mi(sum)} miles`), h('span', { class: 'f-gap' }), btn('Change race', () => { setup = true; delete form.date; paint(); })),
+        out.push(h('div', { class: 'f-card mu-week-runs' }, h('div', { class: 'f-row' }, h('h3', {}, `Week ${shown.i + 1} of ${shown.n}, ${shown.start > today ? 'from ' + short(shown.start) : KIND[shown.kind]}`), h('p', {}, `${mi(did)} of ${mi(sum)} miles`), h('span', { class: 'f-gap' }), btn('Change goal', toGoal)),
           h('div', { class: 'mu-runs' }, list.map(({ key, run }) => { const done = doneOn(key).find(o => o.r); return h('button', { type: 'button', class: (done ? 'did' : '') + (key === today ? ' now' : ''), title: run.text, disabled: key > today || done || ago(key) > 2, onclick: () => { back = ago(key); form.mi = String(run.mi); paint(); } }, h('small', {}, `${Coach.at(key).toLocaleDateString(I18N.locale(), { weekday: 'short' })} ${short(key)}${done ? ' ✓' : ''}`), h('b', {}, `${run.mi} mi`), h('span', {}, TAG[run.kind] + (run.kind === 'speed' ? `: ${run.text}` : ''))); })),
-          shown.top < 9 && h('p', { class: 'mu-hint' }, h('b', {}, 'Short on time.'), `The longest run only gets to ${shown.top} miles before the race. A later race would be kinder to your legs.`),
-          r.goal ? h('p', { class: 'mu-hint' }, `Goal pace ${Coach.clock(r.goal / Coach.HALF)} /mi. Long runs: ${Coach.clock(r.goal / Coach.HALF + .5)} to ${Coach.clock(r.goal / Coach.HALF + 1.5)} /mi.`) : null));
+          r && shown.top < r.low && h('p', { class: 'mu-hint' }, h('b', {}, 'Short on time.'), `The longest run only gets to ${shown.top} miles before the race. A later race would be kinder to your legs.`),
+          r?.goal ? h('p', { class: 'mu-hint' }, `Goal pace ${Coach.clock(r.goal / r.mi)} /mi. Long runs: ${Coach.clock(r.goal / r.mi + r.slower)} to ${Coach.clock(r.goal / r.mi + r.slower + 1)} /mi.`) : null));
       }
       const pace = h('span', {}, 'Time'), say = () => { const m = +(form.mi || '').replace(',', '.'), x = Coach.minutes(form.time || ''); pace.textContent = m > 0 && x ? `${Coach.clock(x / m)} per mile` : 'Time, if you like'; }, field = (k, label, ph) => { const i = keep(k, { inputmode: k === 'mi' ? 'decimal' : 'text', placeholder: ph, maxlength: '8', 'aria-label': label }); i.addEventListener('input', say); i.addEventListener('keydown', (e) => { if (e.key === 'Enter') addRun(); }); return h('label', {}, k === 'time' ? pace : h('span', {}, label), i); };
       const log = h('div', { class: 'f-card' }, h('div', { class: 'f-row' }, h('h3', {}, 'Log a run'), h('div', { class: 'mu-days', role: 'group', 'aria-label': 'Which day' }, ['Today', 'Yesterday', '2 days'].map((n, i) => btn(n, () => { back = i; paint(); }, 'sm', { 'aria-pressed': String(back === i) })))), h('div', { class: 'mu-form two' }, field('mi', 'Miles', '3.1'), field('time', 'Time', '31:20')), h('div', { class: 'mu-exs' }, ['Easy', 'Medium', 'Hard'].map((n, i) => btn(n, () => { form.eff = i + 1; paint(); }, 'sm', { 'aria-pressed': String((form.eff || 1) === i + 1) })), btn('Add run', addRun, 'go'))); say();
@@ -438,13 +469,13 @@ precision mediump float;in vec3 T;flat in int G;out vec4 o;void main(){o=vec4(fl
       const bars = weeks.length ? weeks.map(w => ({ w, start: w.start, want: Coach.planned(d, w, weeks).reduce((s, x) => s + x.run.mi, 0) })) : Array.from({ length: 12 }, (_, i) => ({ start: Coach.plus(mon, (i - 11) * 7), want: 0 })); for (const b of bars) b.did = Coach.miles(d, b.start);
       const top = Math.max(5, ...bars.map(b => Math.max(b.want, b.did)));
       out.push(h('div', { class: 'f-card mu-miles' }, h('div', { class: 'f-row' }, h('h3', {}, 'Miles per week'), h('p', {}, weeks.length ? 'Outline = plan, filled = done. Click a week to see it.' : 'The last 12 weeks')), h('div', { class: 'mu-mbars' }, bars.map((b, i) => { const e = h('button', { type: 'button', class: (b.start === mon ? 'now' : '') + (b.w ? ' ' + b.w.kind : ''), title: `${short(b.start)}: ${mi(b.did)}${b.want ? ` of ${mi(b.want)}` : ''} miles`, 'aria-pressed': String(!!b.w && (weekAt < 0 ? i === nowAt : i === weekAt)), onclick: () => { if (b.w) { weekAt = i === nowAt ? -1 : i; paint(); } } }, h('i', {}, h('u'), h('s')), h('small', {}, b.w ? i + 1 : short(b.start).split(' ').at(-1))); e.style.setProperty('--w', b.want / top); e.style.setProperty('--d', b.did / top); return e; }))));
-      out.push(h('div', { class: 'f-card mu-lately' }, h('h3', {}, 'Latest runs'), runs.length ? h('div', {}, runs.slice(0, 3).map(runRow)) : h('p', {}, 'None yet. Your miles add up here.')), h('p', { class: 'mu-note' }, 'A guide modeled on Hal Higdon’s plans, not medical advice. Sharp pain: stop and get it checked.'));
+      out.push(h('div', { class: 'f-card mu-lately' }, h('h3', {}, 'Latest runs'), runs.length ? h('div', {}, runs.slice(0, 3).map(runRow)) : h('p', {}, 'None yet. Your miles add up here.')), h('p', { class: 'mu-note' }, 'A guide modeled on Hal Higdon’s novice plans, not medical advice. Sharp pain: stop and get it checked.'));
       return out;
     }
 
     // ---------- what the card says ----------
     function paint() {
-      const d = data(); tidy(d); st.paint();
+      const d = data(); tidy(d); st.paint(); if (!faced) { faced = true; let w = 0; for (const m of LIST) w += sore(d, m.id) * (m.back ? 1 : -1); if (w > 0 && !big) st.turn(Math.PI - .3); }
       if (log && !workout()) log = '';
       if (big) return paintBig();
       side.classList.toggle('picking', !!pick);
@@ -452,7 +483,7 @@ precision mediump float;in vec3 T;flat in int G;out vec4 o;void main(){o=vec4(fl
       const at = document.activeElement?.closest?.('.mu-over, .mu-side') && document.activeElement.dataset.k;
       const o = workout(); if (over === 'log' && !o) over = '';
       cover.hidden = !over;
-      if (over) { const scroll = cover.scrollTop; cover.replaceChildren(h('div', { class: 'f-row' }, h('b', { class: 'mu-title' }, { log: o && `${o.name}, ${when(ago(o.day))}`, plan: 'Week plan', run: 'Running' }[over] || 'Muscle ranks'), h('span', { class: 'f-gap' }), btn('Done', () => { over = ''; paint(); }, 'go')), ...(over === 'log' ? [logger(o)] : over === 'plan' ? planPage() : over === 'run' ? runHalf() : [overall(), weigh(), ...tiers()])); cover.scrollTop = scroll; }
+      if (over) { const scroll = cover.scrollTop; cover.replaceChildren(h('div', { class: 'f-row' }, h('b', { class: 'mu-title' }, { log: o && `${o.name}, ${when(ago(o.day))}`, plan: 'Week plan', run: 'Running', goal: 'My goal' }[over] || 'Muscle ranks'), h('span', { class: 'f-gap' }), btn('Done', () => { over = ''; paint(); }, 'go')), ...(over === 'log' ? [logger(o)] : over === 'goal' ? goalPage() : over === 'plan' ? planPage() : over === 'run' ? runHalf() : [overall(), weigh(), ...tiers()])); cover.scrollTop = scroll; }
       if (pick) { const row = pickRow(); side.replaceChildren(h('div', { class: 'mu-head' }, h('b', {}, 'Click the muscles'), h('span', {}, names() || 'They light up as you choose')), ...row); }
       else small(d);
       if (at) [...cover.querySelectorAll('input'), ...side.querySelectorAll('input')].find(i => i.dataset.k === at)?.focus({ preventScroll: true });
@@ -461,27 +492,36 @@ precision mediump float;in vec3 T;flat in int G;out vec4 o;void main(){o=vec4(fl
     const days = (list, n) => Array.from({ length: n }, (_, i) => { const at = noon(n - 1 - i), key = dayKey(at); return { at, key, all: list.filter(o => o.day === key) }; });
     const soreChip = (m) => tint(h('button', { type: 'button', class: 'mu-chip', title: `${m.name}: ${SAY[m.lv]}`, onclick: () => st.choose(m.i, true) }, h('i'), m.name), HEAT[m.lv]);
     const facts = (d) => ({ list: works(d), hurt: LIST.map((m, i) => ({ ...m, i, lv: sore(d, m.id) })).filter(m => m.lv).sort((a, b) => b.lv - a.lv), rested: LIST.map((m, i) => ({ ...m, i, n: trained(d, m.id) })).filter(m => m.n !== null && m.n >= 3 && !sore(d, m.id)).sort((a, b) => b.n - a.n) });
+    const ICON = { go: '<path d="M8 5.500v13l10.500-6.500z" fill="currentColor"/>', plan: '<rect x="4" y="5.500" width="16" height="14.500" rx="3"/><path d="M4 10.500h16M8.500 3v4M15.500 3v4"/>', run: '<circle cx="15" cy="4.500" r="1.800"/><path d="M5.500 10.500l4-3 4.500 1.500-3 5 3.500 2.500-1 5M11 14l-2 3.500H5M14 9l2 2.500h3"/>', goal: '<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="4"/><path d="M12 12h.01"/>', more: '<path d="M12 5.500v13M5.500 12h13"/>', rank: '<path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H5c0 3 1 4 3 4M16 6h3c0 3-1 4-3 4M12 14v4M8.500 20h7"/>' };
+    const act = (icon, text, onclick, cls = '', label = text) => h('button', { type: 'button', class: 'mu-act ' + cls, title: label, 'aria-label': label, onclick }, h('i', { html: `<svg viewBox="0 0 24 24">${ICON[icon]}</svg>` }), h('span', {}, text));
+    // the last seven days as a ring: an arc per day, today is the last one
+    function ring(list) {
+      const l = days(list, 7), n = l.filter(x => x.all.length).length, arc = (i) => { const a = (i * 360 / 7 + 5 - 90) * Math.PI / 180, b = ((i + 1) * 360 / 7 - 5 - 90) * Math.PI / 180, q = (x) => `${(24 + 20 * Math.cos(x)).toFixed(2)} ${(24 + 20 * Math.sin(x)).toFixed(2)}`; return `<path class="${l[i].all.length ? 'on' : ''}${i === 6 ? ' now' : ''}" d="M${q(a)}A20 20 0 0 1 ${q(b)}"/>`; };
+      return h('div', { class: 'mu-ring', title: l.map(x => `${x.at.toLocaleDateString(I18N.locale(), { weekday: 'long' })}: ${x.all.map(o => o.name).join(', ') || 'rest'}`).join('\n') }, h('div', { html: `<svg viewBox="0 0 48 48" aria-hidden="true">${l.map((_, i) => arc(i)).join('')}</svg>` }, h('b', {}, n)), h('span', {}, n === 1 ? 'day active' : 'days active', h('small', {}, 'last 7 days')));
+    }
     function small(d) {
-      const { list, hurt, rested } = facts(d), last = list[0], open = (e) => { const r = e.currentTarget.getBoundingClientRect(); popMenu(r.left, r.bottom + 6, plans()); };
-      const week = h('div', { class: 'mu-week' }, days(list, 7).map((x, i) => h('div', { class: (x.all.length ? 'on' : '') + (i === 6 ? ' now' : ''), title: `${x.at.toLocaleDateString(I18N.locale(), { weekday: 'long', month: 'short', day: 'numeric' })}: ${x.all.map(o => o.name).join(', ') || 'rest'}` }, h('i'), h('small', {}, x.at.toLocaleDateString(I18N.locale(), { weekday: 'narrow' })))));
-      const today = last && ago(last.day) === 0 ? last : null, now = todays(), foot = [h('div', { class: 'mu-plans' }, ...now.map(([n, go], k) => btn(n, go, k ? '' : 'go')), today && !today.r ? btn(Strength.count(today) ? `${today.name}: ${many(Strength.count(today), 'set')}` : `${today.name}: add sets`, () => more({ log: today.id }), now.length ? '' : 'go') : null, btn('Plan', () => more({ tab: 'plan' })), btn('Run', () => more({ tab: 'run' })), btn('More…', open)), today && !today.r && !Strength.count(today) ? btn('Add sets', () => more({ log: today.id }), 'go mu-add') : btn('+ Workout', open, 'go mu-add')];
-      if (t.mode() === 'rank') {
-        const q = Strength.ranks(d), top = LIST.filter(m => q.R[m.id]).sort((a, b) => q.R[b.id].l - q.R[a.id].l);
-        return side.replaceChildren(h('div', { class: 'mu-head' }, q.all ? badge(q.all, 'big') : h('b', {}, 'No ranks yet'), h('span', {}, q.all ? `Best: ${top[0].name}` : q.me.w && q.me.g ? 'Add sets to a workout' : 'Start with your body weight')),
-          h('div', { class: 'mu-chips' }, top.slice(0, 6).map(m => tint(h('button', { type: 'button', class: 'mu-chip', title: `${m.name}: ${q.R[m.id].name}`, onclick: () => st.choose(AT[m.id], true) }, h('i'), m.name), q.R[m.id].color))), h('div', { class: 'mu-plans' }, btn('Tier list', () => more({ tab: 'ranks' }), 'go'), btn('+ Workout', open)), btn('Tier list', () => more({ tab: 'ranks' }), 'go mu-add'));
+      const { list, hurt } = facts(d), g = Coach.goal(d), key = dayKey(), p = Coach.planDay(d, Coach.weekday(key)), run = Coach.runOn(d, key), now = todays(), did = doneOn(key), lifted = did.find(o => !o.r), ranked = t.mode() === 'rank', plus = (e) => { const r = e.currentTarget.getBoundingClientRect(); popMenu(r.left, r.bottom + 6, plans()); };
+      const top = (text, go, cls = '') => h('button', { type: 'button', class: 'mu-eye ' + cls, onclick: go }, text), links = [act('plan', 'Plan', () => more({ tab: 'plan' }), '', 'Week plan'), act('run', 'Run', () => more({ tab: 'run' }), '', 'Running'), act('goal', 'Goal', toGoal, '', 'My goal'), act('more', 'Add', plus, '', 'Add a workout')];
+      if (ranked) {
+        const q = Strength.ranks(d), best = LIST.filter(m => q.R[m.id]).sort((a, b) => q.R[b.id].l - q.R[a.id].l);
+        return side.replaceChildren(h('div', { class: 'mu-head' }, top('Muscle ranks', () => more({ tab: 'ranks' })), q.all ? badge(q.all, 'big') : h('b', {}, 'No ranks yet'), h('span', {}, q.all ? `Best: ${best[0].name}` : q.me.w && q.me.g ? 'Add sets to a workout' : 'Start with your body weight')),
+          h('div', { class: 'mu-chips' }, best.slice(0, 6).map(m => tint(h('button', { type: 'button', class: 'mu-chip', title: `${m.name}: ${q.R[m.id].name}`, onclick: () => st.choose(AT[m.id], true) }, h('i'), m.name), q.R[m.id].color))), h('div', { class: 'mu-acts' }, act('rank', 'Tier list', () => more({ tab: 'ranks' }), 'go'), ...links));
       }
-      side.replaceChildren(h('div', { class: 'mu-head' }, h('b', {}, hurt.length ? many(hurt.length, 'muscle') + ' sore' : list.length ? 'Nothing sore' : 'Your body'), h('span', {}, last && ago(last.day) === 0 ? `${last.name}, today` : todayText())), week,
-        h('div', { class: 'mu-chips' }, hurt.length ? hurt.map(soreChip) : rested.slice(0, 4).map(m => h('button', { type: 'button', class: 'mu-chip', title: `${m.name}: trained ${when(m.n)}`, onclick: () => st.choose(m.i, true) }, h('i'), `${m.name} rested`))), ...foot);
+      const first = now[0], done = !first && did.length, title = first ? first[0].startsWith('Start ') ? p.name : run.kind === 'race' ? 'Race day' : Coach.RUNS[run.kind] : done ? 'Done for today' : 'Rest day';
+      const sub = first ? [p.list.length && !lifted && many(p.list.length, 'exercise'), run && !did.some(o => o.r) && (run.mi ? `${mi(run.mi)} mi ${run.kind === 'race' ? 'race' : TAG[run.kind].toLowerCase()}` : `${TAG[run.kind].toLowerCase()} run`)].filter(Boolean).join(' + ') : done ? did.map(o => o.name).join(', ') : 'Muscles grow today';
+      const main = first ? first[0].startsWith('Start ') ? act('go', 'Start', first[1], 'go', first[0]) : act('run', run.mi ? `${mi(run.mi)} mi` : 'Log run', first[1], 'go', 'Log the run') : lifted ? act('go', Strength.count(lifted) ? many(Strength.count(lifted), 'set') : 'Add sets', () => more({ log: lifted.id }), 'go', `Open ${lifted.name}`) : act('more', 'Workout', plus, 'go', 'Add a workout');
+      side.replaceChildren(h('div', { class: 'mu-head' }, top(g ? g.date ? `${g.name} · ${countdown(g)}` : countdown(g) : 'Set a goal', toGoal, g ? '' : 'none'), h('b', {}, title), h('span', {}, sub)), ring(list),
+        h('div', { class: 'mu-sore' }, h('small', {}, hurt.length ? 'Sore' : 'Nothing sore'), h('div', { class: 'mu-chips' }, hurt.map(soreChip))), h('div', { class: 'mu-acts' }, main, ...links));
     }
 
     // ---------- the full screen ----------
     function paintBig() {
       const d = data(), { list, hurt, rested } = facts(d), last = list[0], at = side.contains(document.activeElement) && document.activeElement.dataset.k, o = workout(), q = Strength.ranks(d);
-      const go = (x) => () => { tab = x; st.choose(-1); paint(); }, title = tab === 'ranks' ? q.all ? q.all.name : 'Muscle ranks' : tab === 'history' ? many(list.length, 'workout') : tab === 'plan' ? 'Your week' : tab === 'run' ? runTitle()[0] : hurt.length ? many(hurt.length, 'muscle') + ' sore' : list.length ? 'Nothing sore' : 'Your body';
-      const sub = tab === 'ranks' ? q.all ? `Your average over ${many(q.n, 'muscle')}` : 'Bronze, Silver, Gold, Platinum, Diamond, Legend' : tab === 'plan' ? todayText() : tab === 'run' ? runTitle()[1] : last ? `${last.name}, ${when(ago(last.day))}` : 'Click a muscle, or add a workout';
+      const go = (x) => () => { tab = x; st.choose(-1); paint(); }, title = tab === 'ranks' ? q.all ? q.all.name : 'Muscle ranks' : tab === 'history' ? many(list.length, 'workout') : tab === 'goal' ? Coach.goal(d)?.name || 'Your goal' : tab === 'plan' ? 'Your week' : tab === 'run' ? runTitle()[0] : hurt.length ? many(hurt.length, 'muscle') + ' sore' : list.length ? 'Nothing sore' : 'Your body';
+      const sub = tab === 'ranks' ? q.all ? `Your average over ${many(q.n, 'muscle')}` : 'Bronze, Silver, Gold, Platinum, Diamond, Legend' : tab === 'goal' ? Coach.goal(d) ? countdown(Coach.goal(d)) : 'Your plan follows it' : tab === 'plan' ? todayText() : tab === 'run' ? runTitle()[1] : last ? `${last.name}, ${when(ago(last.day))}` : 'Click a muscle, or add a workout';
       const old = side.querySelector('.mu-sets')?.scrollTop || 0;
-      const body = tab === 'ranks' ? [h('div', { class: 'f-card mu-me' }, weigh()), h('div', { class: 'f-card mu-list-card' }, ...tiers())] : tab === 'history' ? history(list, d) : tab === 'plan' ? planPage() : tab === 'run' ? runPage() : train(o, hurt, rested, list);
-      side.replaceChildren(h('div', { class: 'mu-top' }, h('div', {}, h('h1', tab === 'ranks' && q.all ? { style: `color:${q.all.color}` } : {}, title), h('p', {}, sub)), h('div', { class: 'f-row' }, h('div', { class: 'mu-tabs', role: 'group', 'aria-label': 'Pages' }, [['plan', 'Plan'], ['run', 'Run'], ['train', 'Train'], ['ranks', 'Ranks'], ['history', 'History']].map(([k, n]) => btn(n, go(k), '', { 'aria-pressed': String(tab === k) }))), h('button', { type: 'button', class: 'fb', onclick: () => t.close() }, 'Close'))), ...body);
+      const body = tab === 'ranks' ? [h('div', { class: 'f-card mu-me' }, weigh()), h('div', { class: 'f-card mu-list-card' }, ...tiers())] : tab === 'history' ? history(list, d) : tab === 'goal' ? goalPage() : tab === 'plan' ? planPage() : tab === 'run' ? runPage() : train(o, hurt, rested, list);
+      side.replaceChildren(h('div', { class: 'mu-top' }, h('div', {}, h('h1', tab === 'ranks' && q.all ? { style: `color:${q.all.color}` } : {}, title), h('p', {}, sub)), h('div', { class: 'f-row' }, h('div', { class: 'mu-tabs', role: 'group', 'aria-label': 'Pages' }, [['goal', 'Goal'], ['plan', 'Plan'], ['run', 'Run'], ['train', 'Train'], ['ranks', 'Ranks'], ['history', 'History']].map(([k, n]) => btn(n, go(k), '', { 'aria-pressed': String(tab === k) }))), h('button', { type: 'button', class: 'fb', onclick: () => t.close() }, 'Close'))), ...body);
       st.el.querySelector('.mu-key')?.replaceChildren(...(tab === 'ranks' ? Strength.TIERS.map(x => [x.color, x.name]) : [['var(--t)', 'Trained'], [HEAT[1], 'A bit sore'], [HEAT[2], 'Sore'], [HEAT[3], 'Very sore']]).map(([c, n]) => tint(h('span', {}, h('i'), n), c)));
       const sets = side.querySelector('.mu-sets'); if (sets) sets.scrollTop = old;
       if (at) [...side.querySelectorAll('input')].find(i => i.dataset.k === at)?.focus({ preventScroll: true });
@@ -517,14 +557,14 @@ precision mediump float;in vec3 T;flat in int G;out vec4 o;void main(){o=vec4(fl
     if (!big) st.el.append(h('button', { type: 'button', class: 'mu-flip mu-mode', title: 'Ranks or soreness', 'aria-label': 'Show ranks on the body', html: '<svg viewBox="0 0 24 24"><path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H5c0 3 1 4 3 4M16 6h3c0 3-1 4-3 4M12 14v4M8.500 20h7"/></svg>', onclick: () => { data().view = data().view === 'rank' ? 'sore' : 'rank'; st.choose(-1); cards.get(id).ctx.save(); paint(); } }));
     const changed = (e) => { if (e.detail !== id) return; cards.has(id) ? paint() : t.close?.(); };
     window.addEventListener(EVENT, changed);
-    return { t, st, side, cover, paint, plans, more, stop: () => { if (pick) pick = null; else if (part && tab === 'plan') part = ''; else if (setup) setup = false; else if (log && big) log = ''; else return false; paint(); return true; }, destroy() { window.removeEventListener(EVENT, changed); st.destroy(); } };
+    return { t, st, side, cover, paint, plans, more, stop: () => { if (pick) pick = null; else if (part && tab === 'plan') part = ''; else if (draft && (tab === 'goal' || over === 'goal')) draft = null; else if (log && big) log = ''; else return false; paint(); return true; }, destroy() { window.removeEventListener(EVENT, changed); st.destroy(); } };
   }
 
   function open(id, from, start) {
     Full.open({ label: 'Workouts', cls: 'mu-full', from, make(box, close) {
       const v = build(id, true, (...a) => cards.get(id).ctx.toast(...a), start), b = (text, yaw) => h('button', { type: 'button', class: 'fb', onclick: () => v.st.turn(yaw) }, text);
       v.t.close = close;
-      v.st.el.append(h('div', { class: 'mu-sides' }, b('Front', 0), b('Side', -Math.PI / 2), b('Back', Math.PI)), h('div', { class: 'mu-key' }));
+      v.st.el.append(h('div', { class: 'mu-sides' }, b('Front', 0), b('Side', -Math.PI / 2), b('Back', Math.PI)), h('div', { class: 'mu-tones', role: 'group', 'aria-label': 'Color of the body' }, ['black', 'white'].map(c => h('button', { type: 'button', class: c, title: c === 'black' ? 'Black body' : 'White body', 'aria-label': c === 'black' ? 'Black body' : 'White body', onclick: () => { cards.get(id).data.tone = c; v.t.save(); } }))), h('div', { class: 'mu-key' }));
       box.append(v.st.el, v.side); v.paint();
       return { escape: v.stop, destroy: v.destroy };
     } });
@@ -534,14 +574,14 @@ precision mediump float;in vec3 T;flat in int G;out vec4 o;void main(){o=vec4(fl
     title: 'Workouts', group: 'work', desc: 'Sets, weights, sore muscles and ranks on a 3D body',
     icon: '<svg viewBox="0 0 24 24"><circle cx="12" cy="4.500" r="2.500"/><path d="M8 9h8l3.500 6.500M8 9l-3.500 6.500M8 9l1 6-1 6.500M16 9l-1 6 1 6.500M9 15h6" /></svg>',
     size: { w: 7, h: 6 }, min: { w: 3, h: 3 },
-    defaults: { glass: true, skin: 'real', view: 'sore', items: [] },
-    settings: [{ key: 'skin', label: 'Muscle color', type: 'select', options: [['real', 'Natural'], ['theme', 'Palette']] }, GLASS_SETTING],
+    defaults: { glass: true, tone: 'black', view: 'sore', items: [] },
+    settings: [{ key: 'tone', label: 'Body', type: 'select', options: [['black', 'Black'], ['white', 'White'], ['theme', 'Palette'], ['real', 'Natural']] }, GLASS_SETTING],
     render(body, data, ctx) {
       tidy(data); cards.set(ctx.id, { data, ctx, from: body.closest('.w') || body });
       const v = build(ctx.id, false, ctx.toast), box = h('div', { class: 'w-mus', translate: 'no' }, v.st.el, v.side, v.cover);
       body.append(box); v.paint();
       window.dispatchEvent(new CustomEvent(EVENT, { detail: ctx.id })); // an open full screen follows, also after a sync
-      ctx.menu((e) => e.target.closest('input') ? [] : [...v.plans(), ['Tier list', () => v.more({ tab: 'ranks' })], null, ['Nothing is sore', () => { const was = data.items; data.items = data.items.filter(o => !isMark(o)); v.t.save(); ctx.toast('Sore marks cleared', 'Undo', () => { data.items = was; v.t.save(); }); }]]);
+      ctx.menu((e) => e.target.closest('input') ? [] : [...v.plans(), ['Tier list', () => v.more({ tab: 'ranks' })], [data.tone === 'white' ? 'Black body' : 'White body', () => { data.tone = data.tone === 'white' ? 'black' : 'white'; v.t.save(); }], null, ['Nothing is sore', () => { const was = data.items; data.items = data.items.filter(o => !isMark(o)); v.t.save(); ctx.toast('Sore marks cleared', 'Undo', () => { data.items = was; v.t.save(); }); }]]);
       ctx.full?.(() => open(ctx.id, body.closest('.w') || body));
       return { destroy() { v.destroy(); if (cards.get(ctx.id)?.data === data && !body.isConnected) cards.delete(ctx.id); } };
     },
