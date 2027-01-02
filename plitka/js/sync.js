@@ -24,8 +24,8 @@ const Sync = (() => {
     // workouts and sore marks in one list (muscles.js)
     muscles: {
       p: 'g', list: 'items', name: 'name', natural: true, ids: byId, make: (id) => ({ id }),
-      read: (o, f, k) => { f[k + '/day'] = o.day; if (o.lv) f[k + '/lv'] = o.lv; else f[k + '/m'] = (o.m || []).join(); if (o.s) f[k + '/s'] = o.s; },
-      write: (o, f, k) => { o.day = f[k + '/day'] || ''; if (f[k + '/lv']) { o.lv = f[k + '/lv']; delete o.name; } else o.m = split(f[k + '/m']); if (f[k + '/s']) o.s = f[k + '/s']; else delete o.s; },
+      read: (o, f, k) => { f[k + '/day'] = o.day; if (o.lv) f[k + '/lv'] = o.lv; else f[k + '/m'] = (o.m || []).join(); for (const x of ['s', 'r', 't']) if (o[x]) f[k + '/' + x] = o[x]; },
+      write: (o, f, k) => { o.day = f[k + '/day'] || ''; if (f[k + '/lv']) { o.lv = f[k + '/lv']; delete o.name; } else o.m = split(f[k + '/m']); for (const x of ['s', 'r', 't']) if (f[k + '/' + x]) o[x] = f[k + '/' + x]; else delete o[x]; },
     },
     links: {
       p: 'l', list: 'links', name: 'title', natural: true, make: (id) => ({ title: '', url: plain(id) }),

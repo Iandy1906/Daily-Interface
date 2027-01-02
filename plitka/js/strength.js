@@ -5,7 +5,7 @@
 const Strength = (() => {
   const TIERS = [['Bronze', '#d98d52'], ['Silver', '#c5d2e6'], ['Gold', '#ffcf45'], ['Platinum', '#3fe6c4'], ['Diamond', '#58a6ff'], ['Legend', '#d36bff']].map(([name, color]) => ({ name, color }));
   const PART = ['III', 'II', 'I'], HELP = .8; // a muscle that only helps in an exercise gets part of its level
-  const EX = {}, add = (id, name, main, help, men, women, how = '') => { EX[id] = { id, name, main: main.split(' '), help: help ? help.split(' ') : [], m: men.split(' ').map(Number), f: women.split(' ').map(Number), reps: how === 'reps', each: how === 'each' }; };
+  const EX = {}, add = (id, name, main, help, men, women, how = '') => { EX[id] = { id, name, main: main.split(' '), help: help ? help.split(' ') : [], m: men.split(' ').map(Number), f: women.split(' ').map(Number), reps: how !== 'each' && how !== '', each: how === 'each', free: how === 'free' || how === 'secs', secs: how === 'secs' }; };
   add('bench', 'Bench press', 'chest', 'triceps shoulders', '.5 1 1.25 1.5 2', '.3 .5 .75 1.1 1.45');
   add('incline', 'Incline bench press', 'chest', 'shoulders triceps', '.5 .75 1 1.5 1.75', '.25 .4 .65 .95 1.25');
   add('dbbench', 'Dumbbell bench press', 'chest', 'triceps shoulders', '.2 .35 .5 .7 .9', '.1 .2 .3 .45 .6', 'each');
@@ -44,10 +44,43 @@ const Strength = (() => {
   add('crunch', 'Crunches', 'abs', '', '1 22 50 85 126', '.5 14 41 75 116', 'reps');
   add('twist', 'Russian twist', 'obliques', 'abs', '.5 17 41 72 108', '.5 12 32 57 85', 'reps');
   add('neckcurl', 'Neck curl', 'neck', '', '.04 .15 .35 .7 1.15', '.03 .1 .3 .6 1');
+  add('dbincline', 'Incline dumbbell press', 'chest', 'shoulders triceps', '.25 .35 .5 .65 .85', '.1 .2 .3 .45 .55', 'each');
+  add('dbpress', 'Dumbbell shoulder press', 'shoulders', 'triceps', '.15 .25 .4 .55 .7', '.1 .15 .25 .35 .45', 'each');
+  add('dbrow', 'Dumbbell row', 'upper-back lats', 'biceps rear-delts', '.2 .35 .55 .75 1', '.15 .25 .35 .45 .6', 'each');
+  add('dbrdl', 'Dumbbell Romanian deadlift', 'hamstrings', 'glutes lower-back', '.2 .35 .55 .8 1.05', '.15 .3 .45 .65 .85', 'each');
+  add('goblet', 'Goblet squat', 'quads glutes', 'inner-thighs', '.2 .35 .55 .75 1.05', '.15 .25 .4 .6 .8', 'each');
+  add('dbsplit', 'Dumbbell split squat', 'quads glutes', 'hamstrings', '.15 .25 .4 .6 .85', '.1 .2 .35 .5 .65', 'each');
+  add('lunge', 'Dumbbell lunge', 'quads glutes', 'hamstrings', '.1 .2 .4 .6 .8', '.1 .2 .3 .45 .65', 'each');
+  add('dbshrug', 'Dumbbell shrug', 'traps', 'forearms', '.2 .35 .55 .8 1.1', '.1 .2 .4 .6 .85', 'each');
+  add('dbcalf', 'Dumbbell calf raise', 'calves', '', '.1 .25 .45 .75 1.1', '.1 .2 .35 .55 .8', 'each');
+  add('pullover', 'Dumbbell pullover', 'lats', 'chest', '.15 .3 .45 .65 .85', '.1 .2 .3 .4 .55', 'each');
+  add('dbtri', 'Dumbbell triceps extension', 'triceps', '', '.05 .15 .25 .45 .6', '.05 .1 .2 .3 .4', 'each');
+  add('chinup', 'Chin-ups', 'lats biceps', 'upper-back', '1 7 13 21 30', '.5 1 6 11 17', 'reps');
+  // no common levels for these: they are logged and have a best set, but give no rank
+  add('kbpress', 'Kettlebell press', 'shoulders', 'triceps', '', '', 'free');
+  add('swing', 'Kettlebell swing', 'glutes hamstrings', 'lower-back', '', '', 'free');
+  add('carry', 'Suitcase carry', 'forearms obliques', 'traps', '', '', 'secs');
+  add('bandpush', 'Band triceps pushdown', 'triceps', '', '', '', 'free');
+  add('bandface', 'Band face pull', 'rear-delts upper-back', '', '', '', 'free');
+  add('bandapart', 'Band pull-apart', 'rear-delts upper-back', '', '', '', 'free');
+  add('bandrow', 'Band row', 'upper-back lats', 'biceps', '', '', 'free');
+  add('bandcurl', 'Band leg curl', 'hamstrings', '', '', '', 'free');
+  add('bandwalk', 'Band side steps', 'glutes', '', '', '', 'free');
+  add('stepup', 'Step-ups', 'quads glutes', '', '', '', 'free');
+  add('bridge', 'One-leg glute bridge', 'glutes', 'hamstrings', '', '', 'free');
+  add('toeraise', 'Toe raises', 'shins', '', '', '', 'free');
+  add('squeeze', 'Kettlebell side lunge', 'inner-thighs glutes', 'quads', '', '', 'free');
+  add('plank', 'Plank', 'abs', 'obliques', '', '', 'secs');
+  add('sideplank', 'Side plank', 'obliques', 'abs', '', '', 'secs');
+  add('deadbug', 'Dead bug', 'abs', '', '', '', 'free');
+  // what an exercise needs: a space = and, a slash = or. Nothing listed = body weight only
+  const NEED = { bench: 'barbell bench', incline: 'barbell bench', dbbench: 'db bench', fly: 'db bench', dip: 'dips', press: 'barbell', lateral: 'db', pushdown: 'cable', skull: 'barbell bench', pullup: 'bar', pulldown: 'cable', row: 'barbell', cablerow: 'cable', facepull: 'cable', reversefly: 'db', shrug: 'barbell', curl: 'barbell', dbcurl: 'db', hammer: 'db', wrist: 'barbell', squat: 'barbell', legpress: 'machine', split: 'barbell bench', legext: 'machine', deadlift: 'barbell', rdl: 'barbell', legcurl: 'machine', thrust: 'barbell bench', adduction: 'machine', calfraise: 'machine', backext: 'machine', cablecrunch: 'cable', legraise: 'bar', neckcurl: 'barbell',
+    dbincline: 'db bench', dbpress: 'db', dbrow: 'db', dbrdl: 'db', goblet: 'db/kb', dbsplit: 'db bench', lunge: 'db', dbshrug: 'db', dbcalf: 'db', pullover: 'db bench', dbtri: 'db', chinup: 'bar', kbpress: 'kb', swing: 'kb', carry: 'kb/db', bandpush: 'band', bandface: 'band', bandapart: 'band', bandrow: 'band', bandcurl: 'band', bandwalk: 'band', stepup: 'bench', squeeze: 'kb/db' };
+  for (const id in EX) EX[id].need = (NEED[id] || '').split(' ').filter(Boolean).map(x => x.split('/'));
 
   const KG = 2.2046226, round = (x) => Math.round(x * 100) / 100;
   // 'bench:135x8,145x5;…' → [['bench', [[135, 8], [145, 5]]], …]
-  const read = (s) => String(s || '').split(';').map((x) => { const [id, l = ''] = x.split(':'); return [id, l.split(',').map(y => y.split('x').map(Number)).filter(y => y.length === 2 && y[0] >= 0 && y[0] <= 3000 && y[1] >= 1 && y[1] <= 500)]; }).filter(([id, l]) => Object.hasOwn(EX, id) && l.length);
+  const read = (s) => String(s || '').split(';').map((x) => { const [id, l = ''] = x.split(':'); return [id, l.split(',').map(y => y.split('x').map(Number)).filter(y => y.length === 2 && y[0] >= 0 && y[0] <= 3000 && y[1] >= 1 && y[1] <= 500)]; }).filter(([id, l]) => l.length && (Object.hasOwn(EX, id) || (/^x\w+$/.test(id) && (EX[id] = { id, name: 'Exercise', main: ['abs'], help: [], reps: true, free: true, mine: true, off: true, need: [] })))); // an own exercise that has not arrived yet keeps its sets
   const write = (list) => list.filter(([, l]) => l.length).map(([id, l]) => `${id}:${l.map(x => x.join('x')).join()}`).join(';');
   const count = (o) => read(o.s).reduce((n, [, l]) => n + l.length, 0);
   function me(data) { const [w, g, u] = String(data.items.find(o => o.id === 'me')?.name || '').split(' '); return { w: +w > 0 ? +w : 0, g: g === 'm' || g === 'f' ? g : '', kg: u === 'kg' }; }
@@ -58,7 +91,7 @@ const Strength = (() => {
   const worth = (x, [w, r], bw) => x.reps ? (w && bw ? ((1 + w / bw) * (1 + r / 30) - 1) * 30 : r) : once(w, r);
   // 0 … 6: the whole part is the tier, the rest is the way to the next one
   function level(x, v, m) {
-    if (!m.g || (!x.reps && !m.w)) return null;
+    if (x.free || !m.g || (!x.reps && !m.w)) return null;
     const b = x[m.g], s = x.reps ? v : v / m.w;
     if (s < b[0]) return s / b[0];
     for (let i = 1; i < 5; i++) if (s < b[i]) return i + (s - b[i - 1]) / (b[i] - b[i - 1]);
@@ -88,6 +121,6 @@ const Strength = (() => {
     const reps = Math.max(3, Math.min(10, r.set[1])), step = m.kg ? 2.5 : 5, lb = v / (1 + reps / 30), w = Math.ceil((m.kg ? lb / KG : lb) / step - 1e-6) * step;
     return { next, text: `${w} ${m.kg ? 'kg' : 'lb'} × ${reps}` };
   }
-  const say = (x, [w, r], kg) => x.reps ? (w ? `+${show(w, kg)} × ${r}` : `${r} reps`) : `${show(w, kg)} × ${r}`;
+  const say = (x, [w, r], kg) => x.reps ? (w ? `${x.free ? '' : '+'}${show(w, kg)} × ${r}${x.secs ? ' sec' : ''}` : `${r} ${x.secs ? 'sec' : 'reps'}`) : `${show(w, kg)} × ${r}`;
   return { EX, TIERS, read, write, count, me, setMe, show, toLb, worth, level, bests, ranks, goal, label, say, needed };
 })();

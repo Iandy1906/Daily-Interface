@@ -1,6 +1,6 @@
 // The "Workouts" card (type `muscles`): a 3D body to click. Sore muscles glow warm, trained ones in the palette's color. Used by the hub, its full screen and the phone.
 // data.items is one list, so syncing stays simple: a workout is { id, day, name, m: [muscles] }, a sore mark is { id: 'sore-chest', day, lv: 1..3 }.
-// Sets, weights and ranks: strength.js. The body: plitka/img/body.bin, made by scripts/body (BodyParts3D, CC BY 4.0; one half, mirrored here). Styles: css/muscles.css.
+// Sets, weights and ranks: strength.js. The week plan, equipment and runs: coach.js. The body: plitka/img/body.bin, made by scripts/body (BodyParts3D, CC BY 4.0; one half, mirrored here). Styles: css/muscles.css.
 const Muscles = (() => {
   // in the order of the model. back: seen from behind
   const LIST = [['chest', 'Chest'], ['shoulders', 'Shoulders'], ['rear-delts', 'Rear shoulders', 1], ['biceps', 'Biceps'], ['triceps', 'Triceps', 1], ['forearms', 'Forearms'], ['traps', 'Traps', 1], ['upper-back', 'Upper back', 1], ['lats', 'Lats', 1], ['lower-back', 'Lower back', 1],
@@ -8,7 +8,7 @@ const Muscles = (() => {
   const AT = Object.fromEntries(LIST.map((m, i) => [m.id, i])), ALL = LIST.map(m => m.id);
   const PLANS = [
     ['Push', ['chest', 'shoulders', 'triceps']], ['Pull', ['lats', 'upper-back', 'rear-delts', 'traps', 'biceps', 'forearms']], ['Legs', ['quads', 'hamstrings', 'glutes', 'calves', 'inner-thighs']],
-    ['Core', ['abs', 'obliques', 'lower-back']], ['Upper body', ['chest', 'shoulders', 'rear-delts', 'biceps', 'triceps', 'lats', 'upper-back', 'traps']], ['Full body', ALL.filter(m => !['neck', 'shins', 'forearms'].includes(m))], ['Run', ['quads', 'hamstrings', 'glutes', 'calves', 'shins']],
+    ['Core', ['abs', 'obliques', 'lower-back']], ['Upper body', ['chest', 'shoulders', 'rear-delts', 'biceps', 'triceps', 'lats', 'upper-back', 'traps']], ['Full body', ALL.filter(m => !['neck', 'shins', 'forearms'].includes(m))],
   ];
   const LEVELS = ['Fine', 'A bit', 'Sore', 'Very'], SAY = ['', 'a bit sore', 'sore', 'very sore'], HEAT = [null, '#ffd24a', '#ff7a1f', '#ff2436'];
   const KEEP = 1100, EVENT = 'torii:muscles', BIN = 'img/body.bin';
@@ -21,17 +21,20 @@ const Muscles = (() => {
   const many = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
   // ---------- the lists ----------
-  const isMark = (o) => o.id.startsWith('sore-'), isWork = (o) => !isMark(o) && o.id !== 'me';
+  const isMark = (o) => o.id.startsWith('sore-'), isWork = (o) => o.id[0] === 'w', isInfo = (o) => /^(me|gear|race|plan-[0-6]|x\w+)$/.test(o.id);
   function tidy(data) {
     const old = dayKey(noon(KEEP)), seen = new Set();
+    if (Array.isArray(data.items)) { data.items = data.items.filter(o => o && typeof o.id === 'string'); Coach.learn(data); }
     data.items = (Array.isArray(data.items) ? data.items : []).filter((o) => {
-      if (!o || typeof o.id !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(o.day) || (o.day < old && o.id !== 'me') || seen.has(o.id)) return false;
+      if (!o || typeof o.id !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(o.day) || (o.day < old && !isInfo(o)) || (!isMark(o) && !isWork(o) && !isInfo(o)) || seen.has(o.id)) return false;
       seen.add(o.id);
       if (isMark(o)) return o.id.slice(5) in AT && o.lv >= 1 && o.lv <= 3 && level(o) > 0;
       o.m = (Array.isArray(o.m) ? o.m : []).filter(m => m in AT); o.name = String(o.name || 'Workout');
+      if (o.t && (typeof o.t !== 'string' || o.t.length > 4000)) delete o.t; if (o.r && !Coach.readRun(o)) delete o.r;
       if (o.s) o.s = Strength.write(Strength.read(o.s)); if (!o.s) delete o.s;
       return true;
     });
+    Coach.learn(data);
   }
   // a mark stays as it is for a day, then drops one level a day, so nothing glows forever
   const level = (o) => Math.max(0, o.lv - Math.max(0, ago(o.day) - 1));
@@ -263,7 +266,7 @@ precision mediump float;in vec3 T;flat in int G;out vec4 o;void main(){o=vec4(fl
   const bar = (r) => { const b = tint(h('span', { class: 'mu-bar' }, h('u')), r.color); b.style.setProperty('--v', Math.max(.03, r.done)); return b; };
   // where a muscle stands and what comes next
   function rankOf(data, m) {
-    const { R, me } = Strength.ranks(data), r = R[m.id], tries = Object.values(Strength.EX).filter(x => x.main.includes(m.id)).slice(0, 3).map(x => x.name);
+    const { R, me } = Strength.ranks(data), r = R[m.id], tries = Object.values(Strength.EX).filter(x => !x.free && x.main.includes(m.id) && Coach.can(data, x)).slice(0, 3).map(x => x.name);
     if (!r) return h('div', { class: 'mu-rank' }, h('div', { class: 'mu-name' }, h('b', {}, m.name), h('span', {}, 'No rank yet')), h('p', {}, !me.g || !me.w ? 'Add your body weight in the tier list first.' : tries.length ? `Log a set of ${tries.join(', ')}.` : 'No exercise here has a rank.'));
     const next = Strength.goal(r, me), x = Strength.EX[r.ex];
     return h('div', { class: 'mu-rank' }, h('div', { class: 'mu-name' }, h('b', {}, m.name), badge(r)), bar(r), h('p', {}, `${r.k < 1 ? 'Helped by' : 'From'} ${x.name}, ${Strength.say(x, r.set, me.kg)}`), next && h('p', {}, h('b', {}, `${next.next}: `), `${x.name} ${next.text}`));
@@ -271,8 +274,9 @@ precision mediump float;in vec3 T;flat in int G;out vec4 o;void main(){o=vec4(fl
 
   function build(id, big, toast, start = {}) {
     let pick = null, back = 0, page = 0; // pick — muscles of the workout being put together
-    let tab = start.tab || 'train', log = start.log || '', ex = '', every = false, over = '', shownEx = '';
-    const typed = { w: '', r: '' }, data = () => cards.get(id).data, hub = () => !!cards.get(id).ctx.full;
+    let tab = start.tab || (start.log ? 'train' : 'plan'), log = start.log || '', ex = '', every = false, over = '', shownEx = '';
+    let dayAt = Coach.weekday(dayKey()), part = '', only = '', weekAt = -1, setup = false; // the chosen day of the plan, what is open in it ('add', 'swap:2', 'gear', 'exercise')
+    const form = {}, typed = { w: '', r: '' }, data = () => cards.get(id).data, hub = () => !!cards.get(id).ctx.full;
     const t = { big, data, toast, motion: () => cards.get(id).ctx.settings().motion !== false,
       mode: () => big ? tab === 'ranks' ? 'rank' : 'sore' : data().view === 'rank' ? 'rank' : 'sore',
       save() { tidy(data()); cards.get(id).ctx.save(); window.dispatchEvent(new CustomEvent(EVENT, { detail: id })); },
@@ -292,9 +296,13 @@ precision mediump float;in vec3 T;flat in int G;out vec4 o;void main(){o=vec4(fl
       toast('Workout removed', 'Undo', () => { data().items.push(o); t.save(); });
     }
     const startPick = () => { pick = new Set(); st.choose(-1); paint(); side.querySelector('input')?.focus({ preventScroll: true }); };
-    const plans = () => [...PLANS.map(([n, m]) => [n, () => addWorkout(n, m)]), null, ['Choose muscles…', startPick]];
+    const plans = () => [...todays().map(([n, go]) => [n, go]), ['Log a run', () => more({ tab: 'run' })], ['Week plan', () => more({ tab: 'plan' })], null, ...PLANS.map(([n, m]) => [n, () => addWorkout(n, m)]), null, ['Choose muscles…', startPick]];
     const names = () => pick.size ? LIST.filter(m => pick.has(m.id)).map(m => m.name).join(', ') : '';
     const input = (key, props) => h('input', { type: 'text', class: 'mu-in', autocomplete: 'off', spellcheck: 'false', 'data-k': key, ...props });
+    // what the plan has for today and is not done yet: [[label, action], …]
+    const doneOn = (key) => data().items.filter(o => isWork(o) && o.day === key);
+    function startDay(p) { const has = doneOn(dayKey()).find(o => !o.r && o.name === p.name); has ? more({ log: has.id }) : (back = 0, addWorkout(p.name, Coach.muscles(p.list))); }
+    function todays() { const key = dayKey(), p = Coach.planDay(data(), Coach.weekday(key)), run = Coach.runOn(data(), key), done = doneOn(key), l = []; if (p.list.length && !done.some(o => !o.r)) l.push([`Start ${p.name}`, () => startDay(p)]); if (run && !done.some(o => o.r)) l.push([run.mi ? `${run.kind === 'race' ? 'Race' : 'Run'} ${run.mi} mi` : Coach.RUNS[run.kind], () => more({ tab: 'run' })]); return l; }
     function pickRow() {
       const was = side.querySelector('[data-k=name]')?.value || '', i = input('name', { placeholder: 'Name it', 'aria-label': 'Name of the workout', maxlength: '40', value: was });
       const go = () => { if (pick.size) addWorkout(i.value.trim() || 'Workout', ALL.filter(m => pick.has(m))); };
@@ -309,24 +317,27 @@ precision mediump float;in vec3 T;flat in int G;out vec4 o;void main(){o=vec4(fl
       if (!(r >= 1 && r <= 500)) return toast('Type how many reps');
       const before = Strength.ranks(data()), old = before.B[x.id], list = Strength.read(o.s), mine = list.find(([i]) => i === x.id);
       if (mine) mine[1].push([w, r]); else list.push([x.id, [[w, r]]]);
+      const plan = Coach.planFor(data(), o), e = plan?.list.find(q => q.id === x.id); if (e && list.find(([i]) => i === x.id)[1].length === e.sets) { const next = plan.list.find(q => (list.find(([i]) => i === q.id)?.[1].length || 0) < q.sets); if (next) ex = next.id; }
       o.s = Strength.write(list); o.m = ALL.filter(g => o.m.includes(g) || x.main.includes(g)); t.save();
       const after = Strength.ranks(data()), won = after.B[x.id].v > (old?.v ?? 0) + 1e-6, up = LIST.filter(g => after.R[g.id] && after.R[g.id].name !== before.R[g.id]?.name);
       if (won && (old || up.length)) toast(up.length ? `${old ? 'New best! ' : ''}${up.slice(0, 2).map(g => `${g.name}: ${after.R[g.id].name}`).join(', ')}` : `New best: ${Strength.say(x, [w, r], m.kg)}`);
     }
+    // every set of last time at the top of the planned reps: time for more
+    const tip = (x, e, last) => { if (!e || !last) return ''; const top = +e.reps.split('-').at(-1); return last.length >= e.sets && last.every(y => y[1] >= top) ? x.reps ? 'you reached the top last time: make it harder' : `you reached the top last time: go up ${Strength.me(data()).kg ? '2.5 kg' : '5 lb'}` : ''; };
     function logger(o) {
-      const all = Object.values(Strength.EX), done = Strength.read(o.s), m = Strength.me(data()), past = works(data()).filter(w => w !== o && w.s);
+      const plan = Coach.planFor(data(), o), want = (i) => plan?.list.find(e => e.id === i), all = Object.values(Strength.EX).filter(x => Coach.can(data(), x) || Strength.read(o.s).some(([i]) => i === x.id)), done = Strength.read(o.s), m = Strength.me(data()), past = works(data()).filter(w => w !== o && w.s);
       const often = {}; for (const w of past) for (const [i] of Strength.read(w.s)) often[i] = (often[i] || 0) + 1;
       const fits = all.filter(x => x.main.some(g => o.m.includes(g))), order = (l) => l.sort((a, b) => (often[b.id] || 0) - (often[a.id] || 0));
-      if (!ex || !Strength.EX[ex]) ex = (done.at(-1)?.[0]) || order([...fits])[0]?.id || 'bench';
-      const x = Strength.EX[ex], list = every ? all : [...new Set([x, ...done.map(([i]) => Strength.EX[i]), ...order([...fits])])].slice(0, 8), last = past.map(w => [w, Strength.read(w.s).find(([i]) => i === ex)]).find(q => q[1]), best = Strength.bests(data())[ex];
+      if (!ex || !Strength.EX[ex]) ex = plan?.list.find(e => (done.find(([i]) => i === e.id)?.[1].length || 0) < e.sets)?.id || (done.at(-1)?.[0]) || order([...fits])[0]?.id || 'bench';
+      const x = Strength.EX[ex], list = every ? all : plan ? [...new Set([...plan.list.map(e => Strength.EX[e.id]), ...done.map(([i]) => Strength.EX[i]), x])] : [...new Set([x, ...done.map(([i]) => Strength.EX[i]), ...order([...fits])])].slice(0, 8), last = past.map(w => [w, Strength.read(w.s).find(([i]) => i === ex)]).find(q => q[1]), best = Strength.bests(data())[ex];
       if (shownEx !== log + ex) { shownEx = log + ex; const from = done.find(([i]) => i === ex)?.[1].at(-1) || last?.[1][1][0]; typed.w = from && from[0] ? Strength.show(from[0], m.kg) : ''; typed.r = from ? String(from[1]) : ''; }
       const step = (k, d) => () => { const v = Math.max(0, (+typed[k].replace(',', '.') || 0) + d); typed[k] = String(Math.round(v * 10) / 10); paint(); };
       const num = (k, name, unit, d) => { const i = input(k, { inputmode: 'decimal', 'aria-label': name, value: typed[k], placeholder: '0', maxlength: '6' }); i.addEventListener('input', () => { typed[k] = i.value; }); i.addEventListener('focus', () => i.select()); i.addEventListener('keydown', (e) => { if (e.key === 'Enter') addSet(o, x); }); return h('div', { class: 'mu-num' }, h('span', {}, name), h('div', {}, btn('−', step(k, -d), '', { 'aria-label': `Less ${name}` }), h('label', {}, i, h('small', {}, unit)), btn('+', step(k, d), '', { 'aria-label': `More ${name}` }))); };
       return h('div', { class: 'mu-log' },
-        h('div', { class: 'mu-exs' + (every ? ' every' : '') }, list.map(y => btn(y.name, () => { ex = y.id; every = false; paint(); }, '', { 'aria-pressed': String(y.id === ex) })), btn(every ? 'Fewer' : 'All exercises', () => { every = !every; paint(); }, 'dash')),
+        h('div', { class: 'mu-exs' + (every ? ' every' : '') }, list.map(y => btn(y.name + (want(y.id) ? ` ${done.find(([i]) => i === y.id)?.[1].length || 0}/${want(y.id).sets}` : ''), () => { ex = y.id; every = false; paint(); }, '', { 'aria-pressed': String(y.id === ex) })), btn(every ? 'Fewer' : 'All exercises', () => { every = !every; paint(); }, 'dash')),
         h('div', { class: 'mu-entry' },
-          h('p', { class: 'mu-hint' }, h('b', {}, x.name), ` ${[x.each && 'weight of one dumbbell', x.reps && 'weight only if you add some', last && `last time ${last[1][1].slice(0, 4).map(y => Strength.say(x, y, m.kg)).join(', ')}`, best && `best ${Strength.say(x, best.set, m.kg)}`].filter(Boolean).join(' · ')}`),
-          h('div', { class: 'mu-nums' }, num('w', x.reps ? 'Added weight' : 'Weight', m.kg ? 'kg' : 'lb', m.kg ? 2.5 : 5), num('r', 'Reps', 'reps', 1), btn('Add set', () => addSet(o, x), 'go mu-set'))),
+          h('p', { class: 'mu-hint' }, h('b', {}, x.name), ` ${[x.each && 'weight of one dumbbell', want(ex) && `plan ${want(ex).sets} × ${want(ex).reps.replace('-', '–')}${x.secs ? ' sec' : ''}`, tip(x, want(ex), last?.[1][1]), x.reps && !x.free && !last && 'weight only if you add some', last && `last time ${last[1][1].slice(0, 4).map(y => Strength.say(x, y, m.kg)).join(', ')}`, best && `best ${Strength.say(x, best.set, m.kg)}`].filter(Boolean).join(' · ')}`),
+          h('div', { class: 'mu-nums' }, num('w', x.reps && !x.free ? 'Added weight' : 'Weight', m.kg ? 'kg' : 'lb', m.kg ? 2.5 : 5), num('r', x.secs ? 'Seconds' : 'Reps', x.secs ? 'sec' : 'reps', x.secs ? 5 : 1), btn('Add set', () => addSet(o, x), 'go mu-set')), Coach.gear(data()).own.includes('vest') && Coach.gear(data()).vest > 0 && x.reps && !x.free && h('div', { class: 'mu-row mu-vest' }, btn(`Wearing the vest (${Strength.show(Coach.gear(data()).vest, m.kg)} ${m.kg ? 'kg' : 'lb'})`, () => { typed.w = Strength.show(Coach.gear(data()).vest, m.kg); paint(); }, 'sm'))),
         h('div', { class: 'mu-sets' }, done.length ? done.map(([i, l]) => h('div', {}, h('button', { type: 'button', class: 'mu-exname', onclick: () => { ex = i; paint(); } }, Strength.EX[i].name), h('span', {}, l.map((y, n) => h('button', { type: 'button', class: 'mu-pill' + (Strength.bests(data())[i]?.set.join() === y.join() ? ' best' : ''), title: 'Click to remove', 'aria-label': `Remove ${Strength.say(Strength.EX[i], y, m.kg)}`, onclick: () => { const was = o.s, s = Strength.read(o.s); s.find(q => q[0] === i)[1].splice(n, 1); o.s = Strength.write(s); t.save(); toast('Set removed', 'Undo', () => { const w = data().items.find(q => q.id === o.id); if (w) { w.s = was; t.save(); } }); } }, Strength.say(Strength.EX[i], y, m.kg)))))) : h('p', {}, 'Your sets show up here. Click one to remove it.')));
     }
 
@@ -339,13 +350,97 @@ precision mediump float;in vec3 T;flat in int G;out vec4 o;void main(){o=vec4(fl
       return h('div', { class: 'mu-weigh' }, h('span', {}, 'I weigh'), i, two('Unit', [['lb', !m.kg, () => Strength.setMe(data(), { kg: false })], ['kg', m.kg, () => Strength.setMe(data(), { kg: true })]]), h('span', {}, 'compare with'), two('Compare with', [['Men', m.g === 'm', () => Strength.setMe(data(), { g: 'm' })], ['Women', m.g === 'f', () => Strength.setMe(data(), { g: 'f' })]]));
     }
     function tiers() {
-      const q = Strength.ranks(data()), ready = q.me.g && q.me.w, can = new Set(Object.values(Strength.EX).flatMap(x => x.main)), none = LIST.filter(m => !q.R[m.id] && can.has(m.id));
+      const q = Strength.ranks(data()), ready = q.me.g && q.me.w, can = new Set(Object.values(Strength.EX).filter(x => !x.free).flatMap(x => x.main)), none = LIST.filter(m => !q.R[m.id] && can.has(m.id));
       const chip = (m) => { const r = q.R[m.id]; return h('button', { type: 'button', class: 'mu-tchip', onclick: () => st.choose(AT[m.id], true) }, h('b', {}, m.name), r && h('small', {}, r.name.split(' ')[1]), r && bar(r)); };
       const rows = Strength.TIERS.map((x, i) => tint(h('div', { class: 'mu-tier' + (LIST.some(m => q.R[m.id]?.tier === i) ? '' : ' empty') }, h('b', {}, x.name), h('div', {}, LIST.filter(m => q.R[m.id]?.tier === i).sort((a, b) => q.R[b.id].l - q.R[a.id].l).map(chip))), x.color)).reverse();
       return [h('div', { class: 'mu-tiers' }, rows, h('div', { class: 'mu-tier none' }, h('b', {}, 'No rank'), h('div', {}, ready ? none.length ? none.map(chip) : 'Every muscle has one.' : 'Type your body weight and who to compare with. Ranks come from your sets.'))),
         h('p', { class: 'mu-note' }, 'A rank is your best set as an estimated one-rep max, next to your body weight. Levels: strengthlevel.com. Body: BodyParts3D, © DBCLS, CC BY 4.0 (changed).')];
     }
     function overall() { const q = Strength.ranks(data()); return q.all ? h('div', { class: 'mu-overall' }, badge(q.all, 'big'), h('span', {}, `average of ${many(q.n, 'muscle')}`)) : h('div', { class: 'mu-overall' }, h('b', {}, 'No ranks yet')); }
+
+    // ---------- the week plan ----------
+    const TAG = { easy: 'Easy', speed: 'Speed', long: 'Long', race: 'Race' }, dayName = (i, w = 'long') => noon(Coach.weekday(dayKey()) - i).toLocaleDateString(I18N.locale(), { weekday: w });
+    const undo = (text, change) => { const was = data().items.map(o => ({ ...o })); change(); t.save(); toast(text, 'Undo', () => { data().items = was; t.save(); }); };
+    const keep = (key, props) => { const i = input(key, { value: form[key] ?? '', ...props }); i.addEventListener('input', () => { form[key] = i.value; }); return i; };
+    function planPage() {
+      const d = data(), p = Coach.planDay(d, dayAt), mon = Coach.monday(dayKey()), key = Coach.plus(mon, dayAt), run = Coach.runOn(d, key), g = Coach.gear(d), wk = Coach.training(d).find(w => w.start === mon)?.kind, lift = { light: ['Lighter week.', 'Do one set less of everything.'], taper: ['Race next week.', 'Half the sets, nothing to failure.'], race: ['Race week.', 'Skip leg work and keep the rest short and easy.'] }[wk], set = (x) => { Coach.setDay(d, dayAt, x); t.save(); };
+      const strip = h('div', { class: 'mu-wk' }, [0, 1, 2, 3, 4, 5, 6].map(i => { const q = Coach.planDay(d, i), k = Coach.plus(mon, i), r = Coach.runOn(d, k), did = doneOn(k); return h('button', { type: 'button', class: (k === dayKey() ? 'now' : '') + (did.length ? ' did' : ''), 'aria-pressed': String(i === dayAt), onclick: () => { dayAt = i; part = ''; paint(); } }, h('small', {}, dayName(i, 'short') + (did.length ? (big ? ' ✓' : '✓') : '')), h('b', {}, q.name), h('span', {}, r ? `${TAG[r.kind]}${!big ? '' : r.mi ? ` ${r.mi} mi` : ' run'}` : q.list.length ? big ? many(q.list.length, 'exercise') : 'Lift' : '')); }));
+      if (part === 'gear' || part === 'exercise') return [strip, part === 'gear' ? gearBox() : exerciseBox()];
+      const name = input('dayname', { value: p.name, maxlength: '30', 'aria-label': 'Name of this day' }); name.addEventListener('change', () => set({ name: name.value.trim().replace(/[|;]/g, '') || 'Workout' })); name.addEventListener('keydown', (e) => { if (e.key === 'Enter') name.blur(); });
+      const change = (i, x) => set({ list: p.list.map((e, n) => n === i ? { ...e, ...x } : e) });
+      const row = (e, i) => { const x = Strength.EX[e.id], sets = input('s' + i, { value: e.sets, inputmode: 'numeric', maxlength: '2', 'aria-label': `Sets of ${x.name}` }), reps = input('q' + i, { value: e.reps, maxlength: '7', 'aria-label': `${x.secs ? 'Seconds' : 'Reps'} of ${x.name}` });
+        sets.addEventListener('change', () => { const n = Math.round(+sets.value); if (n >= 1 && n <= 20) change(i, { sets: n }); else paint(); }); reps.addEventListener('change', () => { const q = reps.value.replace(/\s|[a-z]/gi, '').replace('–', '-'); if (/^\d{1,3}(-\d{1,3})?$/.test(q)) change(i, { reps: q }); else { toast('Type reps like 8 or 8-12'); paint(); } });
+        return h('div', { class: 'mu-ex' + (Coach.can(d, x) ? '' : ' no') }, h('b', {}, x.name), h('small', {}, Coach.can(d, x) ? x.main.map(g => LIST[AT[g]].name).join(', ') : `needs ${x.need.map(a => a.map(Coach.gearName).join(' or ')).join(' and ') || 'nothing'}`), h('span', {}, sets, '×', reps, h('i', {}, x.secs ? 'sec' : 'reps')), btn('Swap', () => { part = 'swap:' + i; only = ''; paint(); }, 'sm'), btn('↑', () => { const l = [...p.list]; [l[i - 1], l[i]] = [l[i], l[i - 1]]; set({ list: l }); }, 'sm', { disabled: !i, 'aria-label': `Move ${x.name} up` }), h('button', { type: 'button', class: 'pf-x', 'aria-label': `Remove ${x.name}`, html: SVG.x, onclick: () => undo(`${x.name} removed`, () => Coach.setDay(data(), dayAt, { list: p.list.filter((_, n) => n !== i) })) })); };
+      const at = part.startsWith('swap:') ? +part.slice(5) : -1, old = p.list[at] && Strength.EX[p.list[at].id], picking = part === 'add' || old;
+      const choice = picking && Object.values(Strength.EX).filter(x => Coach.can(d, x) && !p.list.some(e => e.id === x.id) && (old ? x.main.some(g => old.main.includes(g)) : !only || x.main.includes(only)));
+      const choose = (x) => { const reps = x.secs ? '30-45' : old && !old.secs ? p.list[at].reps : '8-12', e = { id: x.id, sets: old ? p.list[at].sets : 3, reps }; part = ''; set({ list: old ? p.list.map((q, n) => n === at ? e : q) : [...p.list, e] }); };
+      const groups = [...new Set(Object.values(Strength.EX).filter(x => Coach.can(d, x)).flatMap(x => x.main))].sort((a, b) => AT[a] - AT[b]);
+      const box = h('div', { class: 'f-card mu-day grow' }, h('div', { class: 'f-row mu-dayhead' }, h('h3', {}, dayName(dayAt)), name, h('div', { class: 'mu-two-way', role: 'group', 'aria-label': 'Run on this day' }, [['', 'No run'], ['easy', 'Easy'], ['speed', 'Speed'], ['long', 'Long']].map(([k, n]) => btn(n, () => set({ run: k }), '', { 'aria-pressed': String(p.run === k) }))), p.list.length ? btn(dayAt === Coach.weekday(dayKey()) ? 'Start' : 'Start today', () => startDay(p), 'go') : null),
+        run && h('p', { class: 'mu-hint' }, h('b', {}, `${Coach.RUNS[run.kind]}${run.mi ? `, ${run.mi} miles` : ''}`), `${run.text}${p.list.length ? '. Run first, then lift.' : ''}`),
+        p.list.length && !picking && lift ? h('p', { class: 'mu-hint' }, h('b', {}, lift[0]), lift[1]) : null,
+        picking ? h('div', { class: 'mu-log' }, h('div', { class: 'f-row' }, h('p', {}, old ? `Instead of ${old.name}:` : 'Add an exercise:'), h('span', { class: 'f-gap' }), btn('New exercise…', () => { part = 'exercise'; paint(); }, 'dash'), btn('Cancel', () => { part = ''; paint(); })), old ? null : h('div', { class: 'mu-exs mu-only' }, btn('All', () => { only = ''; paint(); }, 'sm', { 'aria-pressed': String(!only) }), groups.map(g => btn(LIST[AT[g]].name, () => { only = g; paint(); }, 'sm', { 'aria-pressed': String(only === g) }))), h('div', { class: 'mu-exs' }, choice.length ? choice.map(x => btn(x.name, () => choose(x))) : h('p', {}, 'Nothing else fits your equipment. Add equipment, or a new exercise.')))
+          : h('div', { class: 'mu-exlist' }, p.list.length ? p.list.map(row) : h('p', {}, p.run ? 'Only the run today. A few minutes of stretching after it is plenty.' : 'A rest day. Muscles grow on days like this.')),
+        !picking && h('div', { class: 'mu-row' }, btn('+ Exercise', () => { part = 'add'; only = ''; paint(); }, 'dash')));
+      return [strip, box, h('div', { class: 'f-card mu-gear' }, h('div', { class: 'f-row' }, h('h3', {}, 'My equipment'), h('p', {}, g.own.map(Coach.gearName).join(', ') || 'Body weight only'), h('span', { class: 'f-gap' }), btn('Change', () => { part = 'gear'; paint(); }), [0, 1, 2, 3, 4, 5, 6].some(i => Coach.planDay(d, i).changed) ? btn('Starter plan', () => undo('Back to the starter plan', () => Coach.resetPlan(data()))) : null))];
+    }
+    function gearBox() {
+      const d = data(), g = Coach.gear(d), m = Strength.me(d), ids = [...new Set([...Coach.GEAR.map(x => x[0]), ...g.own])], flip = (k) => { Coach.setGear(d, { own: g.own.includes(k) ? g.own.filter(x => x !== k) : [...g.own, k] }); t.save(); };
+      const own = Object.values(Strength.EX).filter(x => x.mine && !x.off && Coach.find(d, x.id)), vest = input('vest', { inputmode: 'decimal', maxlength: '5', 'aria-label': 'Weight of the vest', placeholder: '20', value: g.vest ? Strength.show(g.vest, m.kg) : '' }); vest.addEventListener('change', () => { const w = Strength.toLb(+vest.value.replace(',', '.') || 0, m.kg); if (w >= 0 && w <= 200) { Coach.setGear(d, { vest: w }); t.save(); } });
+      const add = () => { const n = (form.gear || '').trim().slice(0, 30); if (!n) return; form.gear = ''; if (!g.own.some(x => Coach.gearName(x).toLowerCase() === n.toLowerCase())) Coach.setGear(d, { own: [...g.own, Coach.GEAR.find(x => x[1].toLowerCase() === n.toLowerCase())?.[0] || n] }); t.save(); }, other = keep('gear', { placeholder: 'Something else, like Rowing machine', maxlength: '30', 'aria-label': 'Other equipment' }); other.addEventListener('keydown', (e) => { if (e.key === 'Enter') add(); });
+      return h('div', { class: 'f-card mu-day grow' }, h('div', { class: 'f-row' }, h('h3', {}, 'My equipment'), h('span', { class: 'f-gap' }), btn('Done', () => { part = ''; paint(); }, 'go')), h('p', {}, 'Only exercises you have the equipment for are offered in the plan.'), h('div', { class: 'mu-exs' }, ids.map(k => btn(Coach.gearName(k), () => flip(k), '', { 'aria-pressed': String(g.own.includes(k)) }))),
+        h('div', { class: 'mu-row mu-line' }, other, btn('Add', add)), g.own.includes('vest') && h('div', { class: 'mu-weigh' }, h('span', {}, 'My vest weighs'), vest, h('span', {}, m.kg ? 'kg' : 'lb')),
+        h('div', { class: 'f-row' }, h('h3', {}, 'My own exercises'), btn('+ New exercise', () => { part = 'exercise'; paint(); }, 'dash')), h('div', { class: 'mu-exs' }, own.length ? own.map(x => h('span', { class: 'mu-chip' }, x.name, h('button', { type: 'button', class: 'pf-x', 'aria-label': `Remove ${x.name}`, html: SVG.x, onclick: () => undo(`${x.name} removed`, () => { Coach.hideExercise(data(), x.id); for (let i = 0; i < 7; i++) { const q = Coach.planDay(data(), i); if (q.list.some(e => e.id === x.id)) Coach.setDay(data(), i, { list: q.list.filter(e => e.id !== x.id) }); } }) }))) : h('p', {}, 'None yet.')));
+    }
+    function exerciseBox() {
+      const d = data(), ms = form.ms ||= new Set(), g = Coach.gear(d), name = keep('exname', { placeholder: 'Name, like Cable fly', maxlength: '40', 'aria-label': 'Name of the exercise' });
+      const save = () => { const n = (form.exname || '').trim(); if (!n) return toast('Give it a name first'); if (!ms.size) return toast('Choose the muscles it trains'); const id = Coach.addExercise(d, n, ALL.filter(m => ms.has(m)), form.exgear || '', !!form.secs), p = Coach.planDay(d, dayAt); Coach.setDay(d, dayAt, { list: [...p.list, { id, sets: 3, reps: form.secs ? '30-45' : '8-12' }] }); form.ms = null; form.exname = form.exgear = ''; form.secs = false; part = ''; t.save(); toast(`${n} added to ${dayName(dayAt)}`); };
+      return h('div', { class: 'f-card mu-day grow' }, h('div', { class: 'f-row' }, h('h3', {}, 'New exercise'), h('span', { class: 'f-gap' }), btn('Cancel', () => { part = ''; paint(); }), btn('Save', save, 'go')), name, h('p', {}, 'Muscles it trains'), h('div', { class: 'mu-exs' }, LIST.map(m => btn(m.name, () => { ms.has(m.id) ? ms.delete(m.id) : ms.add(m.id); paint(); }, 'sm', { 'aria-pressed': String(ms.has(m.id)) }))),
+        h('p', {}, 'Needs'), h('div', { class: 'mu-exs' }, ['', ...g.own].map(k => btn(k ? Coach.gearName(k) : 'Nothing', () => { form.exgear = k; paint(); }, 'sm', { 'aria-pressed': String((form.exgear || '') === k) }))), h('p', {}, 'Count'), h('div', { class: 'mu-exs' }, btn('Reps', () => { form.secs = false; paint(); }, 'sm', { 'aria-pressed': String(!form.secs) }), btn('Seconds', () => { form.secs = true; paint(); }, 'sm', { 'aria-pressed': String(!!form.secs) })));
+    }
+
+    // ---------- running ----------
+    const mi = (x) => String(Math.round(x * 10) / 10), short = (key) => Coach.at(key).toLocaleDateString(I18N.locale(), { month: 'short', day: 'numeric' });
+    const runRow = (o) => { const r = Coach.readRun(o); return h('div', { class: 'mu-work' }, h('b', {}, o.name), h('small', {}, `${mi(r.mi)} mi${r.min ? `, ${Coach.clock(r.min / r.mi)} /mi` : ''}`), h('span', {}, when(ago(o.day))), h('button', { type: 'button', class: 'pf-x', 'aria-label': `Remove ${o.name}`, html: SVG.x, onclick: () => drop(o) })); };
+    function runTitle() { const r = Coach.race(data()), n = r ? Coach.apart(dayKey(), r.date) : 0, total = data().items.reduce((s, o) => s + (o.r ? Coach.readRun(o).mi : 0), 0); return [r ? n > 13 ? `${Math.round(n / 7)} weeks to go` : n > 1 ? `${n} days to go` : n === 1 ? 'Race tomorrow' : n === 0 ? 'Race day' : 'Race done' : 'Running', r ? `Half marathon, ${short(r.date)}. ${mi(total)} miles so far` : `${mi(total)} miles so far`]; }
+    function addRun() {
+      const d = data(), m = +(form.mi || '').replace(',', '.'), min = form.time ? Coach.minutes(form.time) : 0, key = dayKey(noon(back));
+      if (!(m > 0 && m <= 100)) return toast('Type the miles first');
+      if (form.time && !min) return toast('Type the time like 31:20');
+      const plan = Coach.runOn(d, key), o = { id: 'w' + uid(), day: key, name: plan ? Coach.RUNS[plan.kind] : 'Run', m: [...Coach.LEGS], r: `${Math.round(m * 100) / 100}x${Math.round(min * 100) / 100}x${form.eff || 1}` };
+      d.items.push(o); form.mi = form.time = ''; form.eff = 1; back = 0; t.save(); toast(`${mi(m)} miles added`, 'Undo', () => { data().items = data().items.filter(i => i.id !== o.id); t.save(); });
+    }
+    function raceBox(r) {
+      if (form.date === undefined) { form.date = r?.date || ''; form.week = r ? String(r.week) : ''; form.longest = r ? String(r.long) : ''; form.goal = r?.goal ? Coach.clock(r.goal) : ''; }
+      const save = () => { if (!/^\d{4}-\d\d-\d\d$/.test(form.date) || form.date <= dayKey()) return toast('Pick a race day that is still to come'); const goal = form.goal ? Coach.minutes(form.goal.split(':').length === 2 ? form.goal + ':00' : form.goal) : 0; if (form.goal && (goal < 55 || goal > 400)) return toast('Type the goal like 2:00:00'); const now = { date: form.date, from: dayKey(), week: +form.week || 0, long: +form.longest || 0, goal }; if (r && r.week === now.week && r.long === now.long) now.from = r.from; Coach.setRace(data(), now); setup = false; delete form.date; t.save(); };
+      const f = (label, el) => h('label', {}, h('span', {}, label), el);
+      return h('div', { class: 'f-card mu-race' }, h('div', { class: 'f-row' }, h('h3', {}, 'Half marathon plan'), h('span', { class: 'f-gap' }), r && btn('Remove', () => { setup = false; delete form.date; undo('Race removed', () => Coach.setRace(data(), null)); }), r && btn('Cancel', () => { setup = false; delete form.date; paint(); }), btn(r ? 'Save' : 'Make my plan', save, 'go')),
+        h('div', { class: 'mu-form' }, f('Race day', keep('date', { type: 'date' })), f('Miles a week now', keep('week', { inputmode: 'decimal', placeholder: '8', maxlength: '4' })), f('Longest run lately', keep('longest', { inputmode: 'decimal', placeholder: '3', maxlength: '4' })), f('Goal time, if any', keep('goal', { placeholder: '2:00:00', maxlength: '7' }))));
+    }
+    // the phone shows running as two short pages
+    let race = false;
+    const runHalf = () => { const all = runPage(), isRace = (e) => !e.matches('.mu-two, .mu-lately'); return [h('div', { class: 'mu-tabs', role: 'group', 'aria-label': 'Pages' }, [['Log and recover', false], ['Race plan', true]].map(([n, v]) => btn(n, () => { race = v; paint(); }, '', { 'aria-pressed': String(race === v) }))), ...all.filter(e => isRace(e) === race)]; };
+    function runPage() {
+      const d = data(), today = dayKey(), r = Coach.race(d), weeks = Coach.training(d), rec = Coach.recovery(d, (m) => sore(d, m)), runs = works(d).filter(o => o.r), mon = Coach.monday(today), nowAt = weeks.findIndex(w => w.start === mon), out = [];
+      if (setup || !r) out.push(raceBox(r));
+      else {
+        const shown = weeks[weekAt] || weeks[nowAt] || (today < weeks[0].start ? weeks[0] : weeks.at(-1)), list = Coach.planned(d, shown, weeks), did = Coach.miles(d, shown.start), sum = list.reduce((s, x) => s + x.run.mi, 0), KIND = { build: 'building up', light: 'lighter week', taper: 'easing off', race: 'race week' };
+        out.push(h('div', { class: 'f-card mu-week-runs' }, h('div', { class: 'f-row' }, h('h3', {}, `Week ${shown.i + 1} of ${shown.n}, ${shown.start > today ? 'from ' + short(shown.start) : KIND[shown.kind]}`), h('p', {}, `${mi(did)} of ${mi(sum)} miles`), h('span', { class: 'f-gap' }), btn('Change race', () => { setup = true; delete form.date; paint(); })),
+          h('div', { class: 'mu-runs' }, list.map(({ key, run }) => { const done = doneOn(key).find(o => o.r); return h('button', { type: 'button', class: (done ? 'did' : '') + (key === today ? ' now' : ''), title: run.text, disabled: key > today || done || ago(key) > 2, onclick: () => { back = ago(key); form.mi = String(run.mi); paint(); } }, h('small', {}, `${Coach.at(key).toLocaleDateString(I18N.locale(), { weekday: 'short' })} ${short(key)}${done ? ' ✓' : ''}`), h('b', {}, `${run.mi} mi`), h('span', {}, TAG[run.kind] + (run.kind === 'speed' ? `: ${run.text}` : ''))); })),
+          shown.top < 9 && h('p', { class: 'mu-hint' }, h('b', {}, 'Short on time.'), `The longest run only gets to ${shown.top} miles before the race. A later race would be kinder to your legs.`),
+          r.goal ? h('p', { class: 'mu-hint' }, `Goal pace ${Coach.clock(r.goal / Coach.HALF)} /mi. Long runs: ${Coach.clock(r.goal / Coach.HALF + .5)} to ${Coach.clock(r.goal / Coach.HALF + 1.5)} /mi.`) : null));
+      }
+      const pace = h('span', {}, 'Time'), say = () => { const m = +(form.mi || '').replace(',', '.'), x = Coach.minutes(form.time || ''); pace.textContent = m > 0 && x ? `${Coach.clock(x / m)} per mile` : 'Time, if you like'; }, field = (k, label, ph) => { const i = keep(k, { inputmode: k === 'mi' ? 'decimal' : 'text', placeholder: ph, maxlength: '8', 'aria-label': label }); i.addEventListener('input', say); i.addEventListener('keydown', (e) => { if (e.key === 'Enter') addRun(); }); return h('label', {}, k === 'time' ? pace : h('span', {}, label), i); };
+      const log = h('div', { class: 'f-card' }, h('div', { class: 'f-row' }, h('h3', {}, 'Log a run'), h('div', { class: 'mu-days', role: 'group', 'aria-label': 'Which day' }, ['Today', 'Yesterday', '2 days'].map((n, i) => btn(n, () => { back = i; paint(); }, 'sm', { 'aria-pressed': String(back === i) })))), h('div', { class: 'mu-form two' }, field('mi', 'Miles', '3.1'), field('time', 'Time', '31:20')), h('div', { class: 'mu-exs' }, ['Easy', 'Medium', 'Hard'].map((n, i) => btn(n, () => { form.eff = i + 1; paint(); }, 'sm', { 'aria-pressed': String((form.eff || 1) === i + 1) })), btn('Add run', addRun, 'go'))); say();
+      const next = Array.from({ length: 7 }, (_, i) => Coach.plus(today, i)).map(k => ({ k, run: Coach.runOn(d, k, weeks) })).find(x => x.run && !(x.k === today && doneOn(x.k).some(o => o.r))), hard = next && next.run.kind !== 'easy', gap = next ? Coach.apart(today, next.k) : 0;
+      const advice = !next ? '' : gap < rec.rest ? `Next is ${TAG[next.run.kind].toLowerCase()} ${gap ? 'on ' + Coach.at(next.k).toLocaleDateString(I18N.locale(), { weekday: 'long' }) : 'today'}: skip it or move it.` : hard && gap < rec.hard ? `Keep ${gap ? Coach.at(next.k).toLocaleDateString(I18N.locale(), { weekday: 'long' }) + '’s' : 'today’s'} run easy.` : `Next: ${Coach.RUNS[next.run.kind].toLowerCase()}${next.run.mi ? `, ${next.run.mi} mi` : ''}, ${gap ? gap === 1 ? 'tomorrow' : Coach.at(next.k).toLocaleDateString(I18N.locale(), { weekday: 'long' }) : 'today'}.`;
+      const heal = tint(h('div', { class: 'f-card mu-heal' }, h('h3', {}, 'Leg recovery'), h('b', {}, h('i'), ['Rest from running', 'Easy running only', 'Ready to run'][rec.lv]), h('div', { class: 'mu-wait' }, Array.from({ length: 7 }, (_, i) => { const k = Coach.plus(today, i), e = h('span', { class: i < rec.rest ? 'rest' : i < rec.hard ? 'easy' : 'ok', title: `${Coach.at(k).toLocaleDateString(I18N.locale(), { weekday: 'long' })}: ${i < rec.rest ? 'rest' : i < rec.hard ? 'easy only' : 'ready'}` }, h('i'), h('small', {}, Coach.at(k).toLocaleDateString(I18N.locale(), { weekday: 'narrow' }))); return e; })), h('p', {}, [rec.why.length ? `After ${rec.why.join(' and ')}.` : '', advice, rec.jump ? `${mi(rec.week)} miles in 7 days is a big jump from ${mi(rec.before)}.` : ''].filter(Boolean).join(' '))), ['#ff5a66', '#ffd24a', '#4fe0a8'][rec.lv]);
+      out.push(h('div', { class: 'mu-two' }, log, heal));
+      const bars = weeks.length ? weeks.map(w => ({ w, start: w.start, want: Coach.planned(d, w, weeks).reduce((s, x) => s + x.run.mi, 0) })) : Array.from({ length: 12 }, (_, i) => ({ start: Coach.plus(mon, (i - 11) * 7), want: 0 })); for (const b of bars) b.did = Coach.miles(d, b.start);
+      const top = Math.max(5, ...bars.map(b => Math.max(b.want, b.did)));
+      out.push(h('div', { class: 'f-card mu-miles' }, h('div', { class: 'f-row' }, h('h3', {}, 'Miles per week'), h('p', {}, weeks.length ? 'Outline = plan, filled = done. Click a week to see it.' : 'The last 12 weeks')), h('div', { class: 'mu-mbars' }, bars.map((b, i) => { const e = h('button', { type: 'button', class: (b.start === mon ? 'now' : '') + (b.w ? ' ' + b.w.kind : ''), title: `${short(b.start)}: ${mi(b.did)}${b.want ? ` of ${mi(b.want)}` : ''} miles`, 'aria-pressed': String(!!b.w && (weekAt < 0 ? i === nowAt : i === weekAt)), onclick: () => { if (b.w) { weekAt = i === nowAt ? -1 : i; paint(); } } }, h('i', {}, h('u'), h('s')), h('small', {}, b.w ? i + 1 : short(b.start).split(' ').at(-1))); e.style.setProperty('--w', b.want / top); e.style.setProperty('--d', b.did / top); return e; }))));
+      out.push(h('div', { class: 'f-card mu-lately' }, h('h3', {}, 'Latest runs'), runs.length ? h('div', {}, runs.slice(0, 3).map(runRow)) : h('p', {}, 'None yet. Your miles add up here.')), h('p', { class: 'mu-note' }, 'A guide modeled on Hal Higdon’s plans, not medical advice. Sharp pain: stop and get it checked.'));
+      return out;
+    }
 
     // ---------- what the card says ----------
     function paint() {
@@ -357,35 +452,36 @@ precision mediump float;in vec3 T;flat in int G;out vec4 o;void main(){o=vec4(fl
       const at = document.activeElement?.closest?.('.mu-over, .mu-side') && document.activeElement.dataset.k;
       const o = workout(); if (over === 'log' && !o) over = '';
       cover.hidden = !over;
-      if (over) { const scroll = cover.scrollTop; cover.replaceChildren(h('div', { class: 'f-row' }, h('b', { class: 'mu-title' }, over === 'log' ? `${o.name}, ${when(ago(o.day))}` : 'Muscle ranks'), h('span', { class: 'f-gap' }), btn('Done', () => { over = ''; paint(); }, 'go')), ...(over === 'log' ? [logger(o)] : [overall(), weigh(), ...tiers()])); cover.scrollTop = scroll; }
+      if (over) { const scroll = cover.scrollTop; cover.replaceChildren(h('div', { class: 'f-row' }, h('b', { class: 'mu-title' }, { log: o && `${o.name}, ${when(ago(o.day))}`, plan: 'Week plan', run: 'Running' }[over] || 'Muscle ranks'), h('span', { class: 'f-gap' }), btn('Done', () => { over = ''; paint(); }, 'go')), ...(over === 'log' ? [logger(o)] : over === 'plan' ? planPage() : over === 'run' ? runHalf() : [overall(), weigh(), ...tiers()])); cover.scrollTop = scroll; }
       if (pick) { const row = pickRow(); side.replaceChildren(h('div', { class: 'mu-head' }, h('b', {}, 'Click the muscles'), h('span', {}, names() || 'They light up as you choose')), ...row); }
       else small(d);
       if (at) [...cover.querySelectorAll('input'), ...side.querySelectorAll('input')].find(i => i.dataset.k === at)?.focus({ preventScroll: true });
     }
+    const todayText = () => { const key = dayKey(), p = Coach.planDay(data(), Coach.weekday(key)), run = Coach.runOn(data(), key); return 'Today: ' + ([p.list.length && p.name, run && `${Coach.RUNS[run.kind].toLowerCase()}${run.mi ? `, ${run.mi} mi` : ''}`].filter(Boolean).join(' + ') || 'rest'); };
     const days = (list, n) => Array.from({ length: n }, (_, i) => { const at = noon(n - 1 - i), key = dayKey(at); return { at, key, all: list.filter(o => o.day === key) }; });
     const soreChip = (m) => tint(h('button', { type: 'button', class: 'mu-chip', title: `${m.name}: ${SAY[m.lv]}`, onclick: () => st.choose(m.i, true) }, h('i'), m.name), HEAT[m.lv]);
     const facts = (d) => ({ list: works(d), hurt: LIST.map((m, i) => ({ ...m, i, lv: sore(d, m.id) })).filter(m => m.lv).sort((a, b) => b.lv - a.lv), rested: LIST.map((m, i) => ({ ...m, i, n: trained(d, m.id) })).filter(m => m.n !== null && m.n >= 3 && !sore(d, m.id)).sort((a, b) => b.n - a.n) });
     function small(d) {
       const { list, hurt, rested } = facts(d), last = list[0], open = (e) => { const r = e.currentTarget.getBoundingClientRect(); popMenu(r.left, r.bottom + 6, plans()); };
       const week = h('div', { class: 'mu-week' }, days(list, 7).map((x, i) => h('div', { class: (x.all.length ? 'on' : '') + (i === 6 ? ' now' : ''), title: `${x.at.toLocaleDateString(I18N.locale(), { weekday: 'long', month: 'short', day: 'numeric' })}: ${x.all.map(o => o.name).join(', ') || 'rest'}` }, h('i'), h('small', {}, x.at.toLocaleDateString(I18N.locale(), { weekday: 'narrow' })))));
-      const today = last && ago(last.day) === 0 ? last : null, foot = [h('div', { class: 'mu-plans' }, ...(today ? [btn(Strength.count(today) ? `${today.name}: ${many(Strength.count(today), 'set')}` : `${today.name}: add sets`, () => more({ log: today.id }), 'go')] : PLANS.slice(0, 4).map(([n, m]) => btn(n, () => addWorkout(n, m)))), btn(today ? '+ Workout' : 'More…', open)), today && !Strength.count(today) ? btn('Add sets', () => more({ log: today.id }), 'go mu-add') : btn('+ Workout', open, 'go mu-add')];
+      const today = last && ago(last.day) === 0 ? last : null, now = todays(), foot = [h('div', { class: 'mu-plans' }, ...now.map(([n, go], k) => btn(n, go, k ? '' : 'go')), today && !today.r ? btn(Strength.count(today) ? `${today.name}: ${many(Strength.count(today), 'set')}` : `${today.name}: add sets`, () => more({ log: today.id }), now.length ? '' : 'go') : null, btn('Plan', () => more({ tab: 'plan' })), btn('Run', () => more({ tab: 'run' })), btn('More…', open)), today && !today.r && !Strength.count(today) ? btn('Add sets', () => more({ log: today.id }), 'go mu-add') : btn('+ Workout', open, 'go mu-add')];
       if (t.mode() === 'rank') {
         const q = Strength.ranks(d), top = LIST.filter(m => q.R[m.id]).sort((a, b) => q.R[b.id].l - q.R[a.id].l);
         return side.replaceChildren(h('div', { class: 'mu-head' }, q.all ? badge(q.all, 'big') : h('b', {}, 'No ranks yet'), h('span', {}, q.all ? `Best: ${top[0].name}` : q.me.w && q.me.g ? 'Add sets to a workout' : 'Start with your body weight')),
           h('div', { class: 'mu-chips' }, top.slice(0, 6).map(m => tint(h('button', { type: 'button', class: 'mu-chip', title: `${m.name}: ${q.R[m.id].name}`, onclick: () => st.choose(AT[m.id], true) }, h('i'), m.name), q.R[m.id].color))), h('div', { class: 'mu-plans' }, btn('Tier list', () => more({ tab: 'ranks' }), 'go'), btn('+ Workout', open)), btn('Tier list', () => more({ tab: 'ranks' }), 'go mu-add'));
       }
-      side.replaceChildren(h('div', { class: 'mu-head' }, h('b', {}, hurt.length ? many(hurt.length, 'muscle') + ' sore' : list.length ? 'Nothing sore' : 'Your body'), h('span', {}, last ? `${last.name}, ${when(ago(last.day))}` : 'Click a muscle, or add a workout')), week,
+      side.replaceChildren(h('div', { class: 'mu-head' }, h('b', {}, hurt.length ? many(hurt.length, 'muscle') + ' sore' : list.length ? 'Nothing sore' : 'Your body'), h('span', {}, last && ago(last.day) === 0 ? `${last.name}, today` : todayText())), week,
         h('div', { class: 'mu-chips' }, hurt.length ? hurt.map(soreChip) : rested.slice(0, 4).map(m => h('button', { type: 'button', class: 'mu-chip', title: `${m.name}: trained ${when(m.n)}`, onclick: () => st.choose(m.i, true) }, h('i'), `${m.name} rested`))), ...foot);
     }
 
     // ---------- the full screen ----------
     function paintBig() {
       const d = data(), { list, hurt, rested } = facts(d), last = list[0], at = side.contains(document.activeElement) && document.activeElement.dataset.k, o = workout(), q = Strength.ranks(d);
-      const go = (x) => () => { tab = x; st.choose(-1); paint(); }, title = tab === 'ranks' ? q.all ? q.all.name : 'Muscle ranks' : tab === 'history' ? many(list.length, 'workout') : hurt.length ? many(hurt.length, 'muscle') + ' sore' : list.length ? 'Nothing sore' : 'Your body';
-      const sub = tab === 'ranks' ? q.all ? `Your average over ${many(q.n, 'muscle')}` : 'Bronze, Silver, Gold, Platinum, Diamond, Legend' : last ? `${last.name}, ${when(ago(last.day))}` : 'Click a muscle, or add a workout';
+      const go = (x) => () => { tab = x; st.choose(-1); paint(); }, title = tab === 'ranks' ? q.all ? q.all.name : 'Muscle ranks' : tab === 'history' ? many(list.length, 'workout') : tab === 'plan' ? 'Your week' : tab === 'run' ? runTitle()[0] : hurt.length ? many(hurt.length, 'muscle') + ' sore' : list.length ? 'Nothing sore' : 'Your body';
+      const sub = tab === 'ranks' ? q.all ? `Your average over ${many(q.n, 'muscle')}` : 'Bronze, Silver, Gold, Platinum, Diamond, Legend' : tab === 'plan' ? todayText() : tab === 'run' ? runTitle()[1] : last ? `${last.name}, ${when(ago(last.day))}` : 'Click a muscle, or add a workout';
       const old = side.querySelector('.mu-sets')?.scrollTop || 0;
-      const body = tab === 'ranks' ? [h('div', { class: 'f-card mu-me' }, weigh()), h('div', { class: 'f-card mu-list-card' }, ...tiers())] : tab === 'history' ? history(list, d) : train(o, hurt, rested, list);
-      side.replaceChildren(h('div', { class: 'mu-top' }, h('div', {}, h('h1', tab === 'ranks' && q.all ? { style: `color:${q.all.color}` } : {}, title), h('p', {}, sub)), h('div', { class: 'f-row' }, h('div', { class: 'mu-tabs', role: 'group', 'aria-label': 'Pages' }, [['train', 'Train'], ['ranks', 'Ranks'], ['history', 'History']].map(([k, n]) => btn(n, go(k), '', { 'aria-pressed': String(tab === k) }))), h('button', { type: 'button', class: 'fb', onclick: () => t.close() }, 'Close'))), ...body);
+      const body = tab === 'ranks' ? [h('div', { class: 'f-card mu-me' }, weigh()), h('div', { class: 'f-card mu-list-card' }, ...tiers())] : tab === 'history' ? history(list, d) : tab === 'plan' ? planPage() : tab === 'run' ? runPage() : train(o, hurt, rested, list);
+      side.replaceChildren(h('div', { class: 'mu-top' }, h('div', {}, h('h1', tab === 'ranks' && q.all ? { style: `color:${q.all.color}` } : {}, title), h('p', {}, sub)), h('div', { class: 'f-row' }, h('div', { class: 'mu-tabs', role: 'group', 'aria-label': 'Pages' }, [['plan', 'Plan'], ['run', 'Run'], ['train', 'Train'], ['ranks', 'Ranks'], ['history', 'History']].map(([k, n]) => btn(n, go(k), '', { 'aria-pressed': String(tab === k) }))), h('button', { type: 'button', class: 'fb', onclick: () => t.close() }, 'Close'))), ...body);
       st.el.querySelector('.mu-key')?.replaceChildren(...(tab === 'ranks' ? Strength.TIERS.map(x => [x.color, x.name]) : [['var(--t)', 'Trained'], [HEAT[1], 'A bit sore'], [HEAT[2], 'Sore'], [HEAT[3], 'Very sore']]).map(([c, n]) => tint(h('span', {}, h('i'), n), c)));
       const sets = side.querySelector('.mu-sets'); if (sets) sets.scrollTop = old;
       if (at) [...side.querySelectorAll('input')].find(i => i.dataset.k === at)?.focus({ preventScroll: true });
@@ -394,12 +490,12 @@ precision mediump float;in vec3 T;flat in int G;out vec4 o;void main(){o=vec4(fl
       const dayPick = h('div', { class: 'mu-days', role: 'group', 'aria-label': 'Which day' }, [0, 1, 2].map(n => btn(['Today', 'Yesterday', '2 days ago'][n], () => { back = n; paint(); }, '', { 'aria-pressed': String(back === n) })));
       const box = pick ? h('div', { class: 'f-card mu-new' }, h('div', { class: 'f-row' }, h('h3', {}, 'New workout'), h('p', { class: 'mu-names', role: 'status' }, names() || 'Click the muscles on the body'), dayPick), h('div', { class: 'mu-row' }, ...pickRow()))
         : o ? h('div', { class: 'f-card mu-new grow' }, h('div', { class: 'f-row' }, h('h3', {}, `${o.name}, ${when(ago(o.day))}`), h('span', { class: 'f-gap' }), btn('Done', () => { log = ''; paint(); }, 'go')), logger(o))
-        : h('div', { class: 'f-card mu-new' }, h('div', { class: 'f-row' }, h('h3', {}, 'Add a workout'), h('span', { class: 'f-gap' }), dayPick), h('div', { class: 'mu-row' }, PLANS.map(([n, m]) => btn(n, () => addWorkout(n, m))), btn('Choose muscles…', startPick, 'dash')));
+        : h('div', { class: 'f-card mu-new' }, h('div', { class: 'f-row' }, h('h3', {}, 'Add a workout'), h('span', { class: 'f-gap' }), dayPick), h('div', { class: 'mu-row' }, PLANS.map(([n, m]) => btn(n, () => addWorkout(n, m))), btn('Run', () => more({ tab: 'run' })), btn('Choose muscles…', startPick, 'dash')));
       const recent = !o && !pick && h('div', { class: 'f-card mu-list grow' }, h('h3', {}, 'Lately'), list.length ? list.slice(0, 6).map(work) : h('p', {}, 'Pick a workout above, then add your sets.'));
       return [box, ...(recent ? [recent] : []), h('div', { class: 'mu-two' }, h('div', { class: 'f-card' }, h('h3', {}, 'Sore now'), h('div', { class: 'mu-chips' }, hurt.length ? hurt.map(soreChip) : h('p', {}, 'Nothing. Click a muscle on the body to mark it.'))),
         h('div', { class: 'f-card' }, h('h3', {}, 'Rested 3 days or more'), h('div', { class: 'mu-chips' }, rested.length ? rested.slice(0, 7).map(m => h('button', { type: 'button', class: 'mu-chip', title: `Trained ${when(m.n)}`, onclick: () => st.choose(m.i, true) }, h('i'), `${m.name} · ${m.n}d`)) : h('p', {}, list.length ? 'Everything you trained is still recent.' : 'Shows up after your first workouts.'))))];
     }
-    const work = (o) => { const n = Strength.count(o); return h('div', { class: 'mu-work' }, h('button', { type: 'button', class: 'mu-exname', title: n ? Strength.read(o.s).map(([i, l]) => `${Strength.EX[i].name}: ${l.length}`).join(', ') : 'Add sets', onclick: () => { tab = 'train'; openLog(o.id); paint(); } }, o.name), h('small', {}, n ? many(n, 'set') : 'add sets'), h('span', {}, when(ago(o.day))), h('button', { type: 'button', class: 'pf-x', 'aria-label': `Remove ${o.name}`, html: SVG.x, onclick: () => drop(o) })); };
+    const work = (o) => { const n = Strength.count(o); if (o.r) return runRow(o); return h('div', { class: 'mu-work' }, h('button', { type: 'button', class: 'mu-exname', title: n ? Strength.read(o.s).map(([i, l]) => `${Strength.EX[i].name}: ${l.length}`).join(', ') : 'Add sets', onclick: () => { tab = 'train'; openLog(o.id); paint(); } }, o.name), h('small', {}, n ? many(n, 'set') : 'add sets'), h('span', {}, when(ago(o.day))), h('button', { type: 'button', class: 'pf-x', 'aria-label': `Remove ${o.name}`, html: SVG.x, onclick: () => drop(o) })); };
     // the best set of each day for one exercise, as a line
     let line = '';
     function progress(d, list) {
@@ -421,7 +517,7 @@ precision mediump float;in vec3 T;flat in int G;out vec4 o;void main(){o=vec4(fl
     if (!big) st.el.append(h('button', { type: 'button', class: 'mu-flip mu-mode', title: 'Ranks or soreness', 'aria-label': 'Show ranks on the body', html: '<svg viewBox="0 0 24 24"><path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H5c0 3 1 4 3 4M16 6h3c0 3-1 4-3 4M12 14v4M8.500 20h7"/></svg>', onclick: () => { data().view = data().view === 'rank' ? 'sore' : 'rank'; st.choose(-1); cards.get(id).ctx.save(); paint(); } }));
     const changed = (e) => { if (e.detail !== id) return; cards.has(id) ? paint() : t.close?.(); };
     window.addEventListener(EVENT, changed);
-    return { t, st, side, cover, paint, plans, more, stop: () => { if (pick) pick = null; else if (log && big) log = ''; else return false; paint(); return true; }, destroy() { window.removeEventListener(EVENT, changed); st.destroy(); } };
+    return { t, st, side, cover, paint, plans, more, stop: () => { if (pick) pick = null; else if (part && tab === 'plan') part = ''; else if (setup) setup = false; else if (log && big) log = ''; else return false; paint(); return true; }, destroy() { window.removeEventListener(EVENT, changed); st.destroy(); } };
   }
 
   function open(id, from, start) {
@@ -450,5 +546,5 @@ precision mediump float;in vec3 T;flat in int G;out vec4 o;void main(){o=vec4(fl
       return { destroy() { v.destroy(); if (cards.get(ctx.id)?.data === data && !body.isConnected) cards.delete(ctx.id); } };
     },
   };
-  return { LIST, PLANS, tidy, level, sore, trained };
+  return { LIST, tidy, level, sore, trained };
 })();
